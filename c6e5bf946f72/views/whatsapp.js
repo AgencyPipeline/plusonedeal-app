@@ -48,8 +48,9 @@ export function whatsapp({ refresh }) {
     const box = h('input', { type: 'checkbox', checked: form.agree, onchange: () => { form.agree = box.checked; go.disabled = !box.checked; } });
     const go = h('button', { class: 'primary', disabled: !form.agree });
     const show = () => { numbers.hidden = form.method === 'qr'; number.required = !numbers.hidden; go.textContent = form.method === 'qr' ? 'Show the QR code' : 'Get the code'; }; show();
-    return h('form', { class: 'panel', onsubmit: (e) => { e.preventDefault(); start(go); } }, h('h2', {}, again ? `Link ${again.label} again` : 'Link your WhatsApp'), field('How to link', method), numbers,
+    const form_ = h('form', { class: 'panel', onsubmit: (e) => { e.preventDefault(); start(go); } }, h('h2', {}, again ? `Link ${again.label} again` : 'Link your WhatsApp'), field('How to link', method), numbers,
       h('label', { class: 'agree' }, box, h('span', {}, d.consent.statement)), h('div', { class: 'actions' }, go, d.accounts.length > 0 && h('button', { type: 'button', onclick: () => { opened = false; form.account = null; draw(); } }, 'Not now')));
+    return [form_, h('div', { class: 'panel how' }, h('h2', {}, 'What happens next'), h('ol', { class: 'steps' }, ['Get the code or the QR code here.', 'On your phone open WhatsApp, Settings, Linked devices, Link a device.', 'Type the code or scan the QR code.', 'Come back and switch on the groups to read.'].map((t) => h('li', {}, t))))];
   }
 
   function code(a) {

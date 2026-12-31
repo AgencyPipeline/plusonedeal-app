@@ -30,6 +30,8 @@ const score = (l) => l.bestScore != null && h('span', { class: 'score' }, `${l.b
 /** Two letters for whoever has this listing. */
 const holder = (l) => l.assignee && h('span', { class: 'holder', title: `Assigned to ${l.assignee}`, 'aria-label': `Assigned to ${l.assignee}` }, l.assignee.split(/\s+/).map((w) => [...w][0]).slice(0, 2).join('').toUpperCase());
 
+const HUE = { sale: 'sale', rent: 'rent', buy_requirement: 'buyer', rent_requirement: 'tenant' };
+
 export function boardCard(l, user) {
   const open = h('a', { class: 'kcard-main', href: `#/listing/${l.id}` },
     h('span', { class: 'kcard-top' }, intentTag(l.intent), h('span', { class: 'kcard-right' }, score(l), holder(l))), price(l),
@@ -37,11 +39,11 @@ export function boardCard(l, user) {
     l.building && h('span', { class: 'society' }, l.building), h('span', { class: 'place' }, place(l) || 'Location not stated'), flags(l),
     h('span', { class: 'source' }, icon('groups'), h('span', { class: 'cut' }, source(l) ?? 'Unknown group'), when(l)));
   open.draggable = false;
-  return h('li', { class: 'kcard', 'data-id': l.id }, open, h('div', { class: 'kcard-foot' }, statusSelect(l, user), starButton(l)));
+  return h('li', { class: 'kcard', 'data-hue': HUE[l.intent] ?? 'plain', 'data-id': l.id }, open, h('div', { class: 'kcard-foot' }, statusSelect(l, user), starButton(l)));
 }
 
 export function row(l, { review, user }) {
-  return h('li', { class: 'row', 'data-id': l.id },
+  return h('li', { class: 'row', 'data-hue': HUE[l.intent] ?? 'plain', 'data-id': l.id },
     h('a', { class: 'row-main', href: `#/listing/${l.id}` },
       h('span', { class: 'cell-price' }, price(l), intentTag(l.intent)),
       h('span', { class: 'cell-what' }, h('span', { class: 'title' }, [what(l), l.building].filter(Boolean).join(', ')), h('span', { class: 'cut sub' }, [place(l), areaText(l)].filter(Boolean).join(' · ') || l.text.replace(/\s+/g, ' ')), flags(l)),

@@ -1,5 +1,5 @@
 // The forms and lists for deal details, shared by "Add a listing", the review form and the open listing.
-import { BHKS, INTENTS, TYPES, act, api, field, group, h, moneyInput, multiSelect, rupees, select, time, toast, what, where, priceText } from '../lib.js';
+import { BHKS, INTENTS, TYPES, act, api, field, group, h, moneyInput, multiSelect, page, rupees, select, time, toast, what, where, priceText } from '../lib.js';
 import { CHECKS, FIELD, GROUPS, METHODS, STALE_DAYS, fieldsFor, grossYield, isOffer, isStale, lastConfirmed, loading, methodsFor } from '../fields.js';
 import { intentTag } from '../lib.js';
 
@@ -136,7 +136,7 @@ export function addListing({ user }) {
       }
     } finally { button.disabled = false; }
   };
-  return h('div', { class: 'page' }, h('header', { class: 'page-head' }, h('h1', {}, 'Add a listing'), h('p', {}, 'For a property or a requirement that did not come from WhatsApp. It is matched with profiles like any other post.')),
+  return page('Add a listing', 'For a property or a requirement that did not come from WhatsApp. It is matched with profiles like any other post.',
     h('form', { class: 'panel', onsubmit: (e) => { e.preventDefault(); send(save, false); } }, core.el, h('div', { class: 'form-grid' }, field('Contact name', contactName), field('Contact number', contactPhone)), field('Description', text), slot, twin,
       h('div', { class: 'actions' }, save, h('a', { class: 'button', href: '#/inbox' }, 'Cancel'))));
 }

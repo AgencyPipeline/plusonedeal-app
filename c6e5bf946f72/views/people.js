@@ -34,6 +34,8 @@ function accessPicker(me, role, can) {
   return el;
 }
 
+const FACE = { superadmin: 'buyer', admin: 'sale', manager: 'rent', team: 'tenant', viewer: 'plain' };
+
 /** Asks once, because the person needs a new code on every device afterwards. */
 function logOut(u) {
   let sure = false;
@@ -78,7 +80,7 @@ export function people({ user }) {
         editor.hidden = false; role.focus();
       };
       const edit = h('button', { type: 'button', onclick: open }, 'Access');
-      return h('li', { class: u.active ? 'person' : 'person off' }, h('div', { class: 'person-line' }, h('div', { class: 'card-main' }, h('h2', {}, u.name, me && ' (you)', ' ', h('span', { class: `role role-${u.role}` }, roleName(u.role))), h('p', { class: 'hint' }, u.email), h('p', { class: 'hint' }, state, n > 0 && u.role !== 'superadmin' && `, ${n} own ${n === 1 ? 'permission' : 'permissions'}`)),
+      return h('li', { class: u.active ? 'person' : 'person off' }, h('div', { class: 'person-line' }, h('span', { class: 'face', 'data-hue': FACE[u.role], 'aria-hidden': 'true' }, u.name.split(/\s+/).map((w) => [...w][0]).slice(0, 2).join('').toUpperCase()), h('div', { class: 'card-main' }, h('h2', {}, u.name, me && ' (you)', ' ', h('span', { class: `role role-${u.role}` }, roleName(u.role))), h('p', { class: 'hint' }, u.email), h('p', { class: 'hint' }, state, n > 0 && u.role !== 'superadmin' && `, ${n} own ${n === 1 ? 'permission' : 'permissions'}`)),
         u.mine && h('div', { class: 'actions' }, edit, u.active && h('button', { type: 'button', onclick: async (e) => { const r = await act(e.target, () => api(`/users/${u.id}/login-link`, { method: 'POST' })); if (r) showLink(u, r); } }, u.joinedAt ? 'Login link' : 'Invite again'), u.active && u.joinedAt && logOut(u))), editor);
     };
     return [slot, inviteForm(), h('ul', { class: 'cards people' }, users.map(card))];

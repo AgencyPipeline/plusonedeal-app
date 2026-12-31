@@ -69,14 +69,14 @@ export function groups({ query }) {
 
 /** The groups and chats of one account. Its chats are there only for the person whose number it is. */
 function sources({ account, groups: all }) {
-  const list = h('ul', { class: 'groups' }); const count = h('p', { class: 'hint' }); const more = h('button', { class: 'more', hidden: true, onclick: () => { limit += 200; draw(); } }, 'Show more');
+  const share = h('span'); const list = h('ul', { class: 'groups' }); const count = h('p', { class: 'hint' }); const more = h('button', { class: 'more', hidden: true, onclick: () => { limit += 200; draw(); } }, 'Show more');
   const find = h('input', { type: 'search', placeholder: 'Find by name or last digits', 'aria-label': 'Find a group or chat' });
   const kind = select([['group', 'Groups'], ['chat', 'Personal chats']], 'group', { 'aria-label': 'Groups or personal chats', hidden: !account.mine });
   const show = select([['all', 'On and off'], ['on', 'On'], ['off', 'Off']], 'all', { 'aria-label': 'Show' });
   const sort = select([['on', 'On first'], ['recent', 'Last seen first'], ['busy', 'Most messages first'], ['name', 'By name']], 'on', { 'aria-label': 'Order' });
   const chatNote = h('p', { class: 'warn', hidden: true }, 'A personal chat stays off until you switch on that one chat. Only its property posts are saved, never the rest of the talk. Nobody else sees this list.');
   let limit = 200;
-  const tally = () => { const of = all.filter((g) => g.kind === kind.value); count.textContent = `${of.filter((g) => g.allowlisted).length} of ${of.length} ${kind.value === 'chat' ? 'personal chats' : 'groups'} are on`; };
+  const tally = () => { const of = all.filter((g) => g.kind === kind.value); share.style.width = `${of.length ? (of.filter((g) => g.allowlisted).length / of.length) * 100 : 0}%`; count.textContent = `${of.filter((g) => g.allowlisted).length} of ${of.length} ${kind.value === 'chat' ? 'personal chats' : 'groups'} are on`; };
   const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true });
   const orders = { on: (a, b) => b.allowlisted - a.allowlisted || byName(a, b), recent: (a, b) => (b.lastActivityAt ?? 0) - (a.lastActivityAt ?? 0), busy: (a, b) => b.messages - a.messages, name: (a, b) => byName(a, b) };
   const row = (g) => {
@@ -96,7 +96,7 @@ function sources({ account, groups: all }) {
     list.replaceChildren(...seen.slice(0, limit).map(row), ...(seen.length ? [] : [h('li', {}, q || show.value !== 'all' ? empty('Nothing found', 'Try a shorter name.') : empty(chats ? 'No personal chats yet' : 'No groups yet', chats ? 'A chat appears here when it gets its next message.' : 'Groups appear a minute after WhatsApp is linked.'))]));
   };
   for (const c of [kind, show, sort]) c.addEventListener('change', () => { limit = 200; draw(); }); find.addEventListener('input', draw); draw();
-  return [h('div', { class: 'bar-picks source-picks' }, find, kind, show, sort), chatNote, count, list, more];
+  return [h('div', { class: 'bar-picks source-picks' }, find, kind, show, sort), chatNote, h('div', { class: 'tally' }, count, h('span', { class: 'meter', 'aria-hidden': 'true' }, share)), list, more];
 }
 
 // ----------------------------------------------------------------------- alerts

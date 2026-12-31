@@ -3,9 +3,12 @@ import { BHKS, INTENTS, STATUSES, TYPES, act, api, downloadCsv, empty, field, h,
 import { icon, mark as brandMark } from '../icons.js';
 import { board as makeBoard } from './board.js';
 import { row, skeleton, swap } from './cards.js';
+import { orb } from './skyline.js';
 
 const cache = new Map(); // keeps each list, its filters and its place while a listing is open
 const VIEWS = [['board', 'Board', 'board'], ['list', 'List', 'list'], ['favourites', 'Favourites', 'star']];
+/** The page takes the colour of what it shows: blue for sale, magenta for rent, orange for buyers, green for tenants. */
+const HUE = { inbox: 'sale', wanted: 'buyer', investors: 'invest', review: 'check', sale: 'sale', rent: 'rent', buy_requirement: 'buyer', rent_requirement: 'tenant' };
 const DATES = [['1', 'Last 24 hours'], ['7', 'Last 7 days'], ['30', 'Last 30 days']];
 const phone = matchMedia('(max-width: 760px)');
 const remembered = () => { try { return localStorage.getItem('view'); } catch { return null; } };
@@ -111,10 +114,10 @@ export function inbox({ mode, user, view, preset }) {
     grouped('Price from', min), grouped('Price to', max), !review && field('Assigned to', assignPick), user.can.includes('whatsapp') && field('Group', groupPick), !review && field('Status', pick('status', STATUSES, 'Any', 'Status')));
   if (kind) grid.append(h('details', { class: 'fold more-filters' }, h('summary', {}, 'Filter by deal details'), h('div', { class: 'filter-grid' }, DETAIL_PICKS.filter(([k]) => kind !== 'want' || FOR_WANTED.includes(k)).map(([k, label, options = FIELD[k].options, any = 'Any']) => { const el = pick(k, options, any, label); const plain = names[k]; names[k] = (v) => (['yes', 'no'].includes(String(v)) ? `${label}: ${plain(v)}` : plain(v)); return field(label, el); }))));
   function tabBar() {
-    const buttons = tabs.map(([v, label]) => h('button', { type: 'button', 'data-intent': v, onclick: () => set('intent', v) }, label, h('span', { class: 'n' })));
+    const buttons = tabs.map(([v, label]) => h('button', { type: 'button', 'data-intent': v, 'data-hue': HUE[v] ?? HUE[mode], onclick: () => set('intent', v) }, label, h('span', { class: 'n' })));
     const el_ = h('div', { class: 'segments', role: 'group', 'aria-label': 'Show' }, buttons);
     names.intent = (v) => tabs.find(([k]) => k === v)?.[1] ?? v;
-    el_.sync = () => { for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.intent === (filters.intent ?? ''))); };
+    el_.sync = () => { if (el) el.dataset.hue = HUE[filters.intent] ?? HUE[mode]; for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.intent === (filters.intent ?? ''))); };
     el_.count = (d) => { for (const b of buttons) { const n = d.counts.filter((c) => (b.dataset.intent ? c.intent === b.dataset.intent : tabs.some(([k]) => k === c.intent))).reduce((sum, c) => sum + c.n, 0); b.querySelector('.n').textContent = n || ''; b.title = `${n} in the last ${d.days} days`; } };
     return el_;
   }
@@ -179,7 +182,7 @@ export function inbox({ mode, user, view, preset }) {
   const title = h('div', { class: 'title-row' }, brandMark(), h('h1', {}, name));
   const bar = h('div', { class: 'bar' }, h('div', { class: 'bar-main' }, h('div', { class: 'search' }, icon('search'), search), picks, filterBtn, saved.picker), panel, chips, saved.remove, saved.form, known);
   const body = h('div', { class: 'list-body' });
-  const el = h('section', { class: 'list-pane' }, h('header', { class: 'list-head' }, title, toggle, csv, mode === 'inbox' && user.can.includes('edit') && h('a', { class: 'button add', href: '#/add', 'aria-label': 'Add a listing' }, icon('plus'), h('span', {}, 'Add')), intro && h('p', {}, intro)), segments, bar, fresh, first, body);
+  const el = h('section', { class: 'list-pane', 'data-hue': HUE[mode] }, h('header', { class: 'list-head' }, title, toggle, csv, mode === 'inbox' && user.can.includes('edit') && h('a', { class: 'button add', href: '#/add', 'aria-label': 'Add a listing' }, icon('plus'), h('span', {}, 'Add')), orb(), intro && h('p', {}, intro)), segments, bar, fresh, first, body);
   function place() { // on a phone every filter lives in the sheet; on a desktop the common ones stay in view
     if (phone.matches) { grid.prepend(picks); if (saved.picker) grid.prepend(saved.picker); if (csv) grid.append(csv); }
     else { filterBtn.before(picks); if (saved.picker) filterBtn.after(saved.picker); if (csv) (toggle || title).after(csv); }
