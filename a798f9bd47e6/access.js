@@ -6,7 +6,7 @@ export const ROLES = [
   ['admin', 'Admin', 'Runs the team: people, WhatsApp, and erasing for good.'],
   ['manager', 'Manager', 'Assigns work, edits profiles, exports, and manages everyone\'s WhatsApp.'],
   ['team', 'Team', 'Works on listings: checks, edits, moves and deletes them. Can link their own WhatsApp.'],
-  ['viewer', 'Viewer', 'Looks, but changes nothing.'],
+  ['viewer', 'Viewer', 'Looks, but changes no listings. Can link their own WhatsApp.'],
 ];
 const RANK = { viewer: 0, team: 1, manager: 2, admin: 3, superadmin: 4 };
 export const roleName = (role) => ROLES.find(([k]) => k === role)?.[1] ?? role;
@@ -21,8 +21,8 @@ export const ACTIONS = [
 ];
 export const PERMISSIONS = [...SCREENS, ...ACTIONS].map(([k]) => k);
 
-const VIEWER = ['listings', 'requirements', 'investors', 'profiles'];
-const TEAM = [...VIEWER, 'review', 'edit', 'remove', 'whatsapp_own'];
+const VIEWER = ['listings', 'requirements', 'investors', 'profiles', 'whatsapp_own']; // everyone may link their own number
+const TEAM = [...VIEWER, 'review', 'edit', 'remove'];
 const MANAGER = [...TEAM, 'deleted', 'activity', 'assign', 'export', 'profiles_edit', 'whatsapp'];
 const DEFAULTS = { viewer: VIEWER, team: TEAM, manager: MANAGER, admin: PERMISSIONS, superadmin: PERMISSIONS };
 

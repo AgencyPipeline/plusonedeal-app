@@ -8,6 +8,7 @@ import { addListing } from './views/details.js';
 import { listing } from './views/listing.js';
 import { whatsapp } from './views/whatsapp.js';
 import { alerts, deleted, groups, profiles, setAside } from './views/manage.js';
+import { API } from './config.js';
 import { activity, people } from './views/people.js';
 
 const app = document.getElementById('app');
@@ -19,10 +20,11 @@ const WA = ['whatsapp', 'whatsapp_own'];
 let split = null; // the list with the open listing beside it; kept while moving between listings
 
 const NAV = [
-  ['overview', 'Overview', () => 0, null, 'home'], ['inbox', 'Listings', () => 0, 'listings', 'board'], ['wanted', 'Requirements', () => 0, 'requirements', 'wanted'], ['investors', 'Investors', () => 0, 'investors', 'yield'], ['review', 'To check', () => me.review, 'review', 'check'], ['alerts', 'Alerts', () => me.unread, null, 'bell'], ['profiles', 'Profiles', () => 0, 'profiles', 'target'], ['calculators', 'Calculators', () => 0, null, 'calc'],
-  ['whatsapp', 'WhatsApp', () => 0, WA, 'phone'], ['groups', 'Groups & Chats', () => 0, WA, 'groups'], ['set-aside', 'Set aside', () => 0, 'review', 'aside'], ['deleted', 'Deleted', () => 0, 'deleted', 'trash'], ['people', 'People', () => 0, 'users', 'person'], ['activity', 'Activity', () => 0, 'activity', 'clock'],
+  ['overview', 'Overview', () => 0, null, 'home'], ['whatsapp', 'Connect WhatsApp', () => 0, WA, 'phone'], ['groups', 'Groups & Chats', () => 0, WA, 'groups'], ['inbox', 'Listings', () => 0, 'listings', 'board'], ['wanted', 'Requirements', () => 0, 'requirements', 'wanted'], ['investors', 'Investors', () => 0, 'investors', 'yield'], ['review', 'To check', () => me.review, 'review', 'check'], ['alerts', 'Alerts', () => me.unread, null, 'bell'], ['profiles', 'Profiles', () => 0, 'profiles', 'target'], ['calculators', 'Calculators', () => 0, null, 'calc'],
+  ['set-aside', 'Set aside', () => 0, 'review', 'aside'], ['deleted', 'Deleted', () => 0, 'deleted', 'trash'], ['people', 'People', () => 0, 'users', 'person'], ['activity', 'Activity', () => 0, 'activity', 'clock'],
 ];
-const ON_PHONE = ['overview', 'inbox', 'wanted', 'alerts']; // these sit in the phone's bottom bar, the rest under More
+/** These sit in the phone's bottom bar, the rest under More. WhatsApp is there until the person has linked their own number. */
+const onPhone = () => ['overview', 'inbox', can('whatsapp_own') && !me.whatsapp.accounts.some((a) => a.mine && a.linked) ? 'whatsapp' : 'wanted', 'alerts'];
 
 function buildShell() {
   const nav = h('nav', { 'aria-label': 'Main' });
@@ -45,10 +47,10 @@ function drawChrome() {
     const n = count();
     return h('a', { class: 'nav-item', href: `#/${key}`, 'aria-current': isHere(key) ? 'page' : null }, icon(i), h('span', {}, label), n > 0 && h('span', { class: 'count' }, n > 99 ? '99+' : n));
   };
-  const rest = mine.filter(([key]) => !ON_PHONE.includes(key)); const waiting = rest.reduce((n, [, , count]) => n + count(), 0);
+  const bar = onPhone(); const rest = mine.filter(([key]) => !bar.includes(key)); const waiting = rest.reduce((n, [, , count]) => n + count(), 0);
   shell.nav.replaceChildren(...mine.map(link));
   shell.rest.replaceChildren(...rest.map(link));
-  shell.bottom.replaceChildren(...ON_PHONE.map((key) => mine.find((n) => n[0] === key)).filter(Boolean).map(link), h('button', { type: 'button', class: 'nav-item', 'aria-haspopup': 'dialog', 'aria-current': rest.some(([key]) => isHere(key)) ? 'page' : null, onclick: () => shell.sheet.showModal() }, icon('more'), h('span', {}, 'More'), waiting > 0 && h('span', { class: 'count' }, waiting > 99 ? '99+' : waiting)));
+  shell.bottom.replaceChildren(...bar.map((key) => mine.find((n) => n[0] === key)).filter(Boolean).map((n) => link(n[0] === 'whatsapp' ? ['whatsapp', 'WhatsApp', ...n.slice(2)] : n)), h('button', { type: 'button', class: 'nav-item', 'aria-haspopup': 'dialog', 'aria-current': rest.some(([key]) => isHere(key)) ? 'page' : null, onclick: () => shell.sheet.showModal() }, icon('more'), h('span', {}, 'More'), waiting > 0 && h('span', { class: 'count' }, waiting > 99 ? '99+' : waiting)));
   const { server: b, accounts, linked, connected } = me.whatsapp; const opens = can(WA);
   const lost = accounts.filter((a) => a.linked && !a.unlinking && ['logged_out', 'not_paired', 'blocked'].includes(a.state)); const first = lost.find((a) => a.mine) ?? lost[0];
   // [short state, tone, banner]. No banner while things are fine or repairing themselves.
@@ -58,7 +60,7 @@ function drawChrome() {
         : [linked === 1 ? (connected ? 'connected' : first ? 'logged out' : 'reconnecting') : `${connected} of ${linked} connected`, first ? 'bad' : connected === linked ? 'good' : 'wait',
           !first ? null : lost.length > 1 ? `${lost.length} WhatsApp numbers are logged out, so their new posts are not arriving.` : first.state === 'blocked' ? `WhatsApp refused the connection of ${first.mine ? 'your number' : first.label}. Check the phone for a message from WhatsApp.` : first.mine ? 'Your WhatsApp is logged out, so its new posts are not arriving. Kindly connect it again.' : `${first.label}'s WhatsApp is logged out, so its new posts are not arriving.`];
   const dead = accounts.reduce((n, a) => n + a.deadLetters, 0);
-  const problem = wa ?? (dead > 0 && can('users') ? `${dead} messages could not be delivered and are kept on the server. Ask the operator to look.` : null)
+  const problem = (tone === 'off' && here === 'overview' ? null : wa) ?? (dead > 0 && can('users') ? `${dead} messages could not be delivered and are kept on the server. Ask the operator to look.` : null)
     ?? (me.failedAlerts > 0 ? 'Some of your alerts could not be sent. Check Telegram and email under Alerts.' : null);
   for (const slot of shell.links) slot.replaceChildren(h(opens ? 'a' : 'span', { class: 'link-state', ...(opens ? { href: '#/whatsapp' } : {}) }, h('span', { class: `dot dot-${tone}` }), `WhatsApp ${label}`));
   shell.notice.hidden = !problem;
@@ -74,7 +76,7 @@ function render() {
   if (!me) return;
   if (shell.sheet.open) shell.sheet.close(); // also when the phone's Back button changes the screen
   const { name, id, query } = route();
-  const ctx = { user: me.user, refresh, query, unread: me.unread };
+  const ctx = { user: me.user, refresh, query, unread: me.unread, whatsapp: me.whatsapp };
   const allowed = NAV.find((n) => n[0] === name);
   if (split?.listOnly) keepPlace(split.mode);
   let view;
@@ -104,11 +106,15 @@ function render() {
   drawChrome();
 }
 
+/** An open tab would go on running the screens it was opened with. After an update it loads the new ones, but only when the person changes screen, so nothing they typed is lost. */
+let update = null; // when we noticed
+const outdated = () => update && Date.now() - update > (API ? 5 * 60000 : 0); // the team site gets its files a little after the server
 async function refresh() {
   if (!me) return;
   try {
     const before = me.unread; const could = String(me.user.can);
-    me = await api('/me');
+    const { version } = me; me = await api('/me');
+    if (version && me.version !== version) update ??= Date.now();
     if (String(me.user.can) !== could) { forgetLists(); split = null; shell = buildShell(); app.replaceChildren(shell.el); render(); toast('An admin changed what you can do here. The menu is up to date.'); return; }
     drawChrome();
     if (me.unread > before) toast(me.unread - before === 1 ? 'A new post matches one of your profiles' : `${me.unread - before} new matches`, { href: '#/alerts' });
@@ -133,7 +139,7 @@ async function start() {
   render();
 }
 
-window.addEventListener('hashchange', () => { if (window.location.hash.startsWith('#/login/')) { start(); return; } render(); refresh(); });
+window.addEventListener('hashchange', () => { if (outdated()) { window.location.reload(); return; } if (window.location.hash.startsWith('#/login/')) { start(); return; } render(); refresh(); });
 window.addEventListener('signed-out', () => { if (me) { me = null; app.replaceChildren(login(start)); } });
 document.addEventListener('keydown', (e) => { // Escape closes the open listing
   if (e.key === 'Escape' && me && route().name === 'listing' && !document.querySelector('dialog[open]') && !e.target.closest?.('input, textarea, select')) window.location.hash = `#/${lastList}`;

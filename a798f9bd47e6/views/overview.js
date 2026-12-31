@@ -5,7 +5,14 @@ import { icon, stageIcon } from '../icons.js';
 const CATEGORIES = [['sale', 'For sale', 'inbox'], ['rent', 'For rent', 'inbox'], ['buy_requirement', 'Buyers looking', 'wanted'], ['rent_requirement', 'Tenants looking', 'wanted']];
 const upTo = (n, limit) => (n >= limit ? `${limit - 1}+` : String(n));
 
-export function overview({ user, unread }) {
+/** Large and first until this person's own number is linked. */
+function connect({ server, accounts }) {
+  const mine = accounts.filter((a) => a.mine && a.linked); if (mine.length) return null;
+  return h('section', { class: 'connect' }, h('div', {}, h('h2', {}, 'Connect your WhatsApp'), h('p', {}, 'Property posts from the groups you choose come in here by themselves. Scan a QR code or type a short code on your phone. PlusOneDeal only reads and never sends.'),
+    !server?.online && h('p', { class: 'hint' }, server ? 'The WhatsApp server is not answering right now, so linking has to wait.' : 'The WhatsApp server is still being set up. Linking opens as soon as it is ready.')), h('a', { class: 'button primary big', href: '#/whatsapp' }, icon('phone'), 'Connect WhatsApp'));
+}
+
+export function overview({ user, unread, whatsapp }) {
   const el = h('div', {}, loading());
   const load = async () => {
     let d;
@@ -27,6 +34,6 @@ export function overview({ user, unread }) {
       h('p', { class: 'hint plus' }, 'A closed deal often leads to the next one. Ask the client who else they know who wants to buy, sell, rent or invest.'));
   };
   load();
-  return page('Overview', null, el, user.can.includes('edit') && h('p', { class: 'actions' }, h('a', { class: 'button', href: '#/add' }, 'Add a listing')));
+  return page('Overview', null, (user.can.includes('whatsapp_own') || user.can.includes('whatsapp')) && connect(whatsapp), el, user.can.includes('edit') && h('p', { class: 'actions' }, h('a', { class: 'button', href: '#/add' }, 'Add a listing')));
 }
 function bar(share) { const el = h('span'); el.style.width = `${Math.round(share * 100)}%`; return el; }

@@ -34,6 +34,16 @@ function accessPicker(me, role, can) {
   return el;
 }
 
+/** Asks once, because the person needs a new code on every device afterwards. */
+function logOut(u) {
+  let sure = false;
+  const b = h('button', { type: 'button', onclick: async () => {
+    if (!sure) { sure = true; b.textContent = 'Yes, log out everywhere'; setTimeout(() => { sure = false; b.textContent = 'Log out'; }, 8000); return; }
+    if (await act(b, () => api(`/users/${u.id}/logout`, { method: 'POST' }), `${u.name} is logged out on every device`)) { sure = false; b.textContent = 'Log out'; }
+  } }, 'Log out');
+  return b;
+}
+
 export function people({ user }) {
   const roles = ROLES.filter(([k]) => outranks(user.role, k)); const names = roles.map(([k, l]) => [k, l]);
   return page('People', 'Everyone shares the same listings. What each person sees and does depends on their role. There are no passwords.', body(async (reload) => {
@@ -69,7 +79,7 @@ export function people({ user }) {
       };
       const edit = h('button', { type: 'button', onclick: open }, 'Access');
       return h('li', { class: u.active ? 'person' : 'person off' }, h('div', { class: 'person-line' }, h('div', { class: 'card-main' }, h('h2', {}, u.name, me && ' (you)', ' ', h('span', { class: `role role-${u.role}` }, roleName(u.role))), h('p', { class: 'hint' }, u.email), h('p', { class: 'hint' }, state, n > 0 && u.role !== 'superadmin' && `, ${n} own ${n === 1 ? 'permission' : 'permissions'}`)),
-        u.mine && h('div', { class: 'actions' }, edit, u.active && h('button', { type: 'button', onclick: async (e) => { const r = await act(e.target, () => api(`/users/${u.id}/login-link`, { method: 'POST' })); if (r) showLink(u, r); } }, u.joinedAt ? 'Login link' : 'Invite again'))), editor);
+        u.mine && h('div', { class: 'actions' }, edit, u.active && h('button', { type: 'button', onclick: async (e) => { const r = await act(e.target, () => api(`/users/${u.id}/login-link`, { method: 'POST' })); if (r) showLink(u, r); } }, u.joinedAt ? 'Login link' : 'Invite again'), u.active && u.joinedAt && logOut(u))), editor);
     };
     return [slot, inviteForm(), h('ul', { class: 'cards people' }, users.map(card))];
   }));
@@ -78,7 +88,7 @@ export function people({ user }) {
 // -------------------------------------------------------------------- activity
 const VERB = {
   'listing.add': 'added', 'listing.accept': 'checked and corrected', 'listing.dismiss': 'dismissed', 'listing.reopen': 'put back to check', 'listing.note': 'wrote a note on', 'listing.details': 'changed details of', 'listing.delete': 'deleted', 'listing.restore': 'restored', 'listing.erase': 'erased a listing for good', 'message.promote': 'moved a message to check:',
-  'listings.export': 'downloaded a CSV', 'requirement.create': 'created the profile', 'requirement.update': 'changed the profile', 'user.login': 'logged in', 'user.invite': 'invited', 'user.create': 'added', 'user.update': 'changed the access of', 'user.login_link': 'made a login link for',
+  'listings.export': 'downloaded a CSV', 'requirement.create': 'created the profile', 'requirement.update': 'changed the profile', 'user.login': 'logged in', 'user.invite': 'invited', 'user.create': 'added', 'user.update': 'changed the access of', 'user.login_link': 'made a login link for', 'user.logout_all': 'ended every login of',
   'group.allow': 'switched on', 'group.block': 'switched off', 'whatsapp.pair': 'started linking WhatsApp', 'whatsapp.pair_cancel': 'stopped linking WhatsApp', 'whatsapp.disconnect': 'disconnected WhatsApp',
 };
 const ALONE = ['user.login', 'listings.export', 'listing.erase', 'whatsapp.pair', 'whatsapp.pair_cancel', 'whatsapp.disconnect'];

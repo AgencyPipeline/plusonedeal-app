@@ -295,6 +295,7 @@ dl { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: .375rem 1re
 .link-state { display: flex; align-items: center; gap: .5rem; min-height: 2.375rem; padding: 0 .5rem; border-radius: var(--r-control); color: var(--soft); font-size: .9375rem; text-decoration: none; } a.link-state:hover { background: var(--sunken); color: var(--ink); }
 .notice a { margin-left: .5rem; font-weight: 500; white-space: nowrap; }
 .wa .panel { max-width: 40rem; } .wa-box h2 { display: flex; align-items: center; gap: .625rem; } .wa .wa-box { gap: .75rem; }
+.connect { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem 2rem; background: var(--surface, #fff); border: 2px solid var(--tenant); border-radius: var(--r-card); padding: 1.25rem; margin-bottom: 1.5rem; } .connect > div { flex: 1 1 20rem; max-width: 60ch; display: grid; gap: .375rem; } .connect h2 { margin: 0; } .big { font-size: 1.125rem; min-height: 3.25rem; padding: 0 1.5rem; gap: .625rem; }
 .wa { display: grid; gap: 1rem; } .wa .panel { margin: 0; } .wa:not(:empty) { margin-bottom: 1rem; }
 .wa-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; } .wa-head h2 { overflow-wrap: anywhere; min-width: 0; } .rename { display: flex; flex-wrap: wrap; gap: .5rem; flex: 1; } .rename input { flex: 1 1 12rem; }
 .wa-state, .server-ok { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .625rem; } .server-ok { color: var(--soft); }

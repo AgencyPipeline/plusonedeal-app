@@ -21,7 +21,7 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 export function whatsapp({ refresh }) {
   const top = h('div', { class: 'wa' }); const list = h('div', { class: 'wa' }); const add = h('div', { class: 'wa' }); const foot = h('p', { class: 'hint', hidden: true }); const live = h('p', { class: 'visually-hidden', role: 'status' });
-  const el = page('WhatsApp', 'Everyone links their own number here. PlusOneDeal reads the groups you switch on and never sends.', live, top, list, add, foot);
+  const el = page('Connect WhatsApp', 'Everyone links their own number here. PlusOneDeal reads the groups you switch on and never sends.', live, top, list, add, foot);
   const form = { country: '91', number: '', method: 'code', agree: false, account: null }; // kept while this screen is open, so a new code takes one tap
   let opened = false; let drawn = {}; let skew = 0; let timer; let tick; let d; let before; const busy = new Set();
 
@@ -104,7 +104,7 @@ export function whatsapp({ refresh }) {
   function draw() {
     const s = d.server; const mine = d.accounts.filter((a) => a.mine); const active = mine.find(linking);
     part('top', top, [s && [s.online, !s.online && ago(s.lastSeenAt)], d.secretSet, d.manage], () => (!s
-      ? box('off', 'The WhatsApp server is not connected yet', 'It has never called PlusOneDeal. Linking starts here once the operator has installed the bridge on the server. Until then there is no code to show.', d.manage && h('p', { class: 'hint' }, d.secretSet ? 'The shared secret is saved in PlusOneDeal. The bridge on the server has to start and use the same one.' : 'The shared secret has not been added to PlusOneDeal yet. The runbook has the steps.'))
+      ? box('off', 'The WhatsApp server is not connected yet', 'It has never called PlusOneDeal. Linking starts here once the operator has installed the bridge on the server. Until then there is no code to show.', h('p', {}, 'When it is ready, this is all you do:'), h('ol', { class: 'steps' }, ['Press Get the code, or choose the QR code.', 'On your phone open WhatsApp, Settings, Linked devices, Link a device.', 'Type the code or scan the QR code.', 'Switch on the groups to read.'].map((t) => h('li', {}, t))), d.manage && h('p', { class: 'hint' }, d.secretSet ? 'The shared secret is saved in PlusOneDeal. The bridge on the server has to start and use the same one.' : 'The shared secret has not been added to PlusOneDeal yet. The runbook has the steps.'))
       : !s.online ? box('bad', 'The server is not answering', `It last answered ${ago(s.lastSeenAt)}. Ask the operator to check it. Nobody needs to link WhatsApp again.`)
         : h('p', { class: 'server-ok' }, h('span', { class: 'dot dot-good' }), 'The WhatsApp server is connected and answering.')));
     if (active) { opened = false; part('add', add, [active.id, active.pairing.id, active.pairing.code, active.pairing.qr], () => code(active)); }
