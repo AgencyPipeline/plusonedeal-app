@@ -117,7 +117,7 @@ export function listing({ id, back, backLabel = 'Listings', user }) {
 
     el.replaceChildren(...[
       h('a', { class: 'back', href: l.reviewState === 'review' ? '#/review' : back }, icon('back'), h('span', {}, l.reviewState === 'review' ? 'To check' : backLabel)),
-      h('header', { class: 'detail-head' }, h('div', {}, intentTag(l.intent), l.reviewState === 'dismissed' && h('span', { class: 'tag tag-none' }, 'Dismissed')), h('h1', {}, [what(l), where(l)].filter(Boolean).join(' in ')),
+      h('header', { class: 'detail-head', 'data-hue': { sale: 'sale', rent: 'rent', buy_requirement: 'buyer', rent_requirement: 'tenant' }[l.intent] ?? 'plain' }, h('div', {}, intentTag(l.intent), l.reviewState === 'dismissed' && h('span', { class: 'tag tag-none' }, 'Dismissed')), h('h1', {}, [what(l), where(l)].filter(Boolean).join(' in ')),
         h('p', { class: 'detail-price' }, price ?? 'Price not stated', price && l.pricePeriod === 'month' && h('span', {}, ' per month')),
         h('div', { class: 'actions' }, starButton(l), l.reviewState === 'accepted' && shareBtn, calcLink(l) && h('a', { class: 'button', href: calcLink(l) }, 'Calculate'), remove)),
       share,

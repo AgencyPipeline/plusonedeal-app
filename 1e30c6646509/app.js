@@ -10,6 +10,7 @@ import { whatsapp } from './views/whatsapp.js';
 import { alerts, deleted, groups, profiles, setAside } from './views/manage.js';
 import { API } from './config.js';
 import { activity, people } from './views/people.js';
+import { saveTheme, themePicker } from './views/skyline.js';
 
 const app = document.getElementById('app');
 let lastList = 'inbox';
@@ -23,6 +24,8 @@ const NAV = [
   ['overview', 'Overview', () => 0, null, 'home'], ['whatsapp', 'Connect WhatsApp', () => 0, WA, 'phone'], ['groups', 'Groups & Chats', () => 0, WA, 'groups'], ['inbox', 'Listings', () => 0, 'listings', 'board'], ['wanted', 'Requirements', () => 0, 'requirements', 'wanted'], ['investors', 'Investors', () => 0, 'investors', 'yield'], ['review', 'To check', () => me.review, 'review', 'check'], ['alerts', 'Alerts', () => me.unread, null, 'bell'], ['profiles', 'Profiles', () => 0, 'profiles', 'target'], ['calculators', 'Calculators', () => 0, null, 'calc'],
   ['set-aside', 'Set aside', () => 0, 'review', 'aside'], ['deleted', 'Deleted', () => 0, 'deleted', 'trash'], ['people', 'People', () => 0, 'users', 'person'], ['activity', 'Activity', () => 0, 'activity', 'clock'],
 ];
+// Every screen has its own colour, in the menu and across its top.
+const HUE = { overview: 'sale', whatsapp: 'tenant', groups: 'tenant', inbox: 'sale', wanted: 'buyer', investors: 'invest', review: 'check', alerts: 'rent', profiles: 'invest', calculators: 'buyer', people: 'rent', add: 'sale' };
 /** These sit in the phone's bottom bar, the rest under More. WhatsApp is there until the person has linked their own number. */
 const onPhone = () => ['overview', 'inbox', can('whatsapp_own') && !me.whatsapp.accounts.some((a) => a.mine && a.linked) ? 'whatsapp' : 'wanted', 'alerts'];
 
@@ -33,19 +36,20 @@ function buildShell() {
   const out = () => h('button', { type: 'button', class: 'nav-item', onclick: async () => { sheet.close(); try { await api('/auth/logout', { method: 'POST' }); } catch (e) { toast(`You are still logged in. ${e.message}`, { error: true }); return; } forget(); me = null; window.history.replaceState(null, '', '#/overview'); start(); } }, icon('logout'), 'Log out');
   const bottom = h('nav', { class: 'bottom', 'aria-label': 'Main' });
   const rest = h('div', { class: 'sheet-links' }); const links = [h('div'), h('div')];
-  const sheet = h('dialog', { class: 'sheet', 'aria-label': 'More' }, h('header', { class: 'sheet-head' }, h('h2', {}, me.user.name), h('button', { type: 'button', class: 'plain-icon', 'aria-label': 'Close', onclick: () => sheet.close() }, icon('close'))), links[0], rest, out(), h('p', { class: 'sheet-brand' }, mark(), 'PlusOneDeal'));
+  const sheet = h('dialog', { class: 'sheet', 'aria-label': 'More' }, h('header', { class: 'sheet-head' }, h('h2', {}, me.user.name), h('button', { type: 'button', class: 'plain-icon', 'aria-label': 'Close', onclick: () => sheet.close() }, icon('close'))), links[0], themePicker(), rest, out(), h('p', { class: 'sheet-brand' }, mark(), 'PlusOneDeal'));
   sheet.addEventListener('click', (e) => { if (e.target === sheet || e.target.closest('a')) sheet.close(); });
-  const el = h('div', { class: 'shell' }, h('aside', {}, h('a', { class: 'brand', href: '#/overview' }, mark(), 'PlusOneDeal'), nav, h('div', { class: 'who' }, links[1], h('span', {}, me.user.name), out())), h('div', { class: 'content' }, notice, main), bottom, sheet);
+  const el = h('div', { class: 'shell' }, h('aside', {}, h('a', { class: 'brand', href: '#/overview' }, mark(), 'PlusOneDeal'), nav, h('div', { class: 'who' }, links[1], themePicker(), h('span', {}, me.user.name), out())), h('div', { class: 'content' }, notice, main), bottom, sheet);
   return { el, nav, notice, main, bottom, rest, sheet, links };
 }
 
 function drawChrome() {
   const here = route().name;
   const mine = NAV.filter((n) => can(n[3]));
+  shell.main.dataset.hue = HUE[here === 'listing' ? lastList : here] ?? 'plain';
   const isHere = (key) => key === here || (here === 'listing' && key === lastList);
   const link = ([key, label, count, , i]) => {
     const n = count();
-    return h('a', { class: 'nav-item', href: `#/${key}`, 'aria-current': isHere(key) ? 'page' : null }, icon(i), h('span', {}, label), n > 0 && h('span', { class: 'count' }, n > 99 ? '99+' : n));
+    return h('a', { class: 'nav-item', 'data-hue': HUE[key] ?? 'plain', href: `#/${key}`, 'aria-current': isHere(key) ? 'page' : null }, icon(i), h('span', {}, label), n > 0 && h('span', { class: 'count' }, n > 99 ? '99+' : n));
   };
   const bar = onPhone(); const rest = mine.filter(([key]) => !bar.includes(key)); const waiting = rest.reduce((n, [, , count]) => n + count(), 0);
   shell.nav.replaceChildren(...mine.map(link));
@@ -142,6 +146,7 @@ async function start() {
     else app.replaceChildren(empty('PlusOneDeal did not open', e.message, h('button', { onclick: start }, 'Try again')));
     return;
   }
+  if (window.theme.picked) saveTheme(); else if (me.user.theme !== window.theme.choice) window.theme.set(me.user.theme); // a choice made on the login page wins
   shell = buildShell();
   app.replaceChildren(shell.el);
   render();

@@ -1,6 +1,7 @@
 // Small helpers shared by every screen.
 import { API } from './config.js';
 import { mark } from './icons.js';
+import { orb } from './views/skyline.js';
 import { CHECKS, INTERNAL, fieldsFor, isOffer } from './fields.js';
 
 /** Build DOM nodes. Text is always inserted as text, so a WhatsApp post can never run as HTML. */
@@ -184,4 +185,4 @@ export const time = (t) => h('time', { dateTime: new Date(t).toISOString(), titl
 export const intentTag = (intent) => h('span', { class: `tag tag-${intent ?? 'none'}` }, labelOf(INTENTS, intent) || 'Unclear');
 export const empty = (title, text, action) => h('div', { class: 'empty' }, h('h2', {}, title), h('p', {}, text), action);
 export const loading = () => h('p', { class: 'loading' }, 'Loading…');
-export const page = (title, intro, ...rest) => h('div', { class: 'page' }, h('header', { class: 'page-head' }, h('div', { class: 'title-row' }, mark(), h('h1', {}, title)), intro && h('p', {}, intro)), ...rest);
+export const page = (title, intro, ...rest) => h('div', { class: 'page' }, h('header', { class: 'page-head' }, h('div', { class: 'title-row' }, mark(), h('h1', {}, title), orb()), intro && h('p', {}, intro)), ...rest);

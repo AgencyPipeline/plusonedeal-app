@@ -1,10 +1,14 @@
 import { act, api, field, h } from '../lib.js';
 import { mark } from '../icons.js';
+import { street } from './skyline.js';
+
+// The street from the overview. The lights here are only decoration: nobody is logged in, so there is nothing to count.
+const LIT = [['sale', 'tank', 40], ['rent', 'dish', 27], ['buyer', 'gable', 33], ['tenant', 'garden', 21]].map(([key, roof, n]) => ({ key, roof, windows: Array.from({ length: n }, (_, i) => ['new', 'busy', 'none', 'new', 'none', 'busy', 'new'][(i * 5 + n) % 7]) }));
 
 export function login(onDone) {
   const root = h('main', { class: 'login' });
   const card = h('div', { class: 'login-card' });
-  root.append(card);
+  root.append(street({ head: h('p', { class: 'street-say' }, 'Every property post lights a window'), towers: LIT, save: false }), h('div', { class: 'login-side' }, card));
 
   function askEmail(value = '') {
     const email = h('input', { type: 'email', required: true, autocomplete: 'email', value });
