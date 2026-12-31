@@ -30,7 +30,7 @@ function buildShell() {
   const nav = h('nav', { 'aria-label': 'Main' });
   const notice = h('div', { class: 'notice', role: 'alert', hidden: true });
   const main = h('main', { id: 'main' });
-  const out = () => h('button', { type: 'button', class: 'nav-item', onclick: async () => { sheet.close(); await api('/auth/logout', { method: 'POST' }).catch(() => {}); forget(); me = null; start(); } }, icon('logout'), 'Log out');
+  const out = () => h('button', { type: 'button', class: 'nav-item', onclick: async () => { sheet.close(); try { await api('/auth/logout', { method: 'POST' }); } catch (e) { toast(`You are still logged in. ${e.message}`, { error: true }); return; } forget(); me = null; window.history.replaceState(null, '', '#/overview'); start(); } }, icon('logout'), 'Log out');
   const bottom = h('nav', { class: 'bottom', 'aria-label': 'Main' });
   const rest = h('div', { class: 'sheet-links' }); const links = [h('div'), h('div')];
   const sheet = h('dialog', { class: 'sheet', 'aria-label': 'More' }, h('header', { class: 'sheet-head' }, h('h2', {}, me.user.name), h('button', { type: 'button', class: 'plain-icon', 'aria-label': 'Close', onclick: () => sheet.close() }, icon('close'))), links[0], rest, out(), h('p', { class: 'sheet-brand' }, mark(), 'PlusOneDeal'));
@@ -107,14 +107,22 @@ function render() {
 }
 
 /** An open tab would go on running the screens it was opened with. After an update it loads the new ones, but only when the person changes screen, so nothing they typed is lost. */
-let update = null; // when we noticed
-const outdated = () => update && Date.now() - update > (API ? 5 * 60000 : 0); // the team site gets its files a little after the server
+let update = false;
+/** GitHub lets a browser keep the old page for ten minutes. The team site therefore asks for the page itself and compares. Once for each new version, so it can never go round in circles. */
+async function loadNewest() {
+  if (!API) { window.location.reload(); return; }
+  try {
+    const page = await (await fetch(window.location.pathname, { cache: 'reload' })).text(); const theirs = /"([0-9a-f]{12})\/app\.js"/.exec(page)?.[1];
+    if (!theirs || import.meta.url.includes(`/${theirs}/`) || sessionStorage.getItem('plusonedeal-version') === theirs) return;
+    sessionStorage.setItem('plusonedeal-version', theirs); window.location.reload();
+  } catch { /* offline, or storage is blocked: stay on this one */ }
+}
 async function refresh() {
   if (!me) return;
   try {
     const before = me.unread; const could = String(me.user.can);
     const { version } = me; me = await api('/me');
-    if (version && me.version !== version) update ??= Date.now();
+    if (version && me.version !== version) update = true;
     if (String(me.user.can) !== could) { forgetLists(); split = null; shell = buildShell(); app.replaceChildren(shell.el); render(); toast('An admin changed what you can do here. The menu is up to date.'); return; }
     drawChrome();
     if (me.unread > before) toast(me.unread - before === 1 ? 'A new post matches one of your profiles' : `${me.unread - before} new matches`, { href: '#/alerts' });
@@ -139,7 +147,7 @@ async function start() {
   render();
 }
 
-window.addEventListener('hashchange', () => { if (outdated()) { window.location.reload(); return; } if (window.location.hash.startsWith('#/login/')) { start(); return; } render(); refresh(); });
+window.addEventListener('hashchange', () => { if (update) { loadNewest(); if (!API) return; } if (window.location.hash.startsWith('#/login/')) { start(); return; } render(); refresh(); });
 window.addEventListener('signed-out', () => { if (me) { me = null; app.replaceChildren(login(start)); } });
 document.addEventListener('keydown', (e) => { // Escape closes the open listing
   if (e.key === 'Escape' && me && route().name === 'listing' && !document.querySelector('dialog[open]') && !e.target.closest?.('input, textarea, select')) window.location.hash = `#/${lastList}`;
@@ -147,3 +155,4 @@ document.addEventListener('keydown', (e) => { // Escape closes the open listing
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 setInterval(() => { if (!document.hidden) refresh(); }, 30000);
 start();
+if (API) loadNewest();
