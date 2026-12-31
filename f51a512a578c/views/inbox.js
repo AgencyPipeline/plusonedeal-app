@@ -73,7 +73,8 @@ export function inbox({ mode, user, view, preset }) {
     if (active().length) return empty('Nothing fits these filters', 'Remove one or two to see more posts.', h('button', { type: 'button', onclick: clear }, 'Clear filters'));
     if (review) return empty('Nothing to check', 'Posts the system could not read with confidence will wait here for you.');
     if (now === 'favourites') return empty('No favourites yet', 'Press the star on a listing to keep it here. Only you see your favourites.');
-    return empty(none[0], !user.can.includes('whatsapp') && mode === 'inbox' ? 'Posts appear here once groups are switched on.' : none[1], user.can.includes('whatsapp') && h('a', { class: 'button', href: '#/groups' }, 'Choose groups'));
+    const opens = user.can.includes('whatsapp') || user.can.includes('whatsapp_own');
+    return empty(none[0], !opens && mode === 'inbox' ? 'Posts appear here once groups are switched on.' : none[1], opens && h('a', { class: 'button', href: '#/groups' }, 'Choose groups'));
   }
 
   // ---- filters
@@ -202,7 +203,7 @@ export function inbox({ mode, user, view, preset }) {
     if (!known.children.length) api('/buildings').then((d) => known.replaceChildren(...d.buildings.map((b) => h('option', { value: b.name })))).catch(() => {});
     if (profilePick) jobs.push(api('/requirements').then((d) => add(profilePick, d.requirements.filter((r) => r.active).map((r) => [r.id, `Matches ${r.name}`]), 'requirement')).catch(() => {}));
     if (assignPick) jobs.push(api('/team').then((d) => add(assignPick, d.people.filter((x) => x.id !== user.id).map((x) => [x.id, x.name]), 'assigned')).catch(() => {}));
-    if (user.can.includes('whatsapp')) jobs.push(api('/groups').then((d) => add(groupPick, d.groups.filter((g) => g.allowlisted || g.listings).map((g) => [g.jid, g.name]), 'group')).catch(() => {}));
+    if (user.can.includes('whatsapp')) jobs.push(api('/groups').then((d) => add(groupPick, d.groups.map((g) => [g.jid, g.name]), 'group')).catch(() => {}));
     if (segments) api('/overview').then((d) => segments.count(d)).catch(() => {});
     await Promise.all(jobs); sync();
   }

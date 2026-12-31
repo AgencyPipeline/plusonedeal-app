@@ -131,7 +131,7 @@ export function listing({ id, back, backLabel = 'Listings', user }) {
       d.history.length > 0 && h('section', {}, h('h2', {}, 'History'), h('ol', { class: 'moves' }, d.history.map((m) => h('li', {}, m.to ? stageIcon(m.to) : icon('person'), h('span', {}, m.to ? `${m.from} to ${m.to}` : m.assignedTo ? `Assigned to ${m.assignedTo}` : 'Assigned to nobody'), h('span', { class: 'hint' }, `${m.author ?? 'Someone'}, `, time(m.at)))))),
       d.sources.length > 0 && h('section', {}, h('h2', {}, `Shared by ${people.length === 1 ? '1 person' : `${people.length} people`} in ${groupCount === 1 ? `1 ${noun}` : `${groupCount} ${noun}s`}`), nowOff.length > 0 && h('p', { class: 'hint' }, `${nowOff.join(', ')} ${nowOff.length === 1 ? 'is' : 'are'} switched off now, so new posts from there are not saved.`),
         h('ul', { class: 'sources' }, people.map((p) => h('li', {}, h('strong', {}, p.name ?? 'Unknown sender'), h('span', { class: 'hint' }, p.phone ? ` ${showPhone(p.phone)}` : ' number hidden by WhatsApp'),
-          p.posts.map((x) => h('details', {}, h('summary', {}, `${x.group}, `, time(x.sentAt)), h('pre', { class: 'raw', dir: 'auto' }, x.text))))))),
+          p.posts.map((x) => h('details', {}, h('summary', {}, `${x.group}, `, time(x.sentAt)), x.via.length > 0 && h('p', { class: 'hint' }, `Seen by the WhatsApp of ${x.via.join(' and ')}.`), h('pre', { class: 'raw', dir: 'auto' }, x.text))))))),
     ].filter(Boolean));
   }
   load().then(() => { if (window.innerWidth < 1100) window.scrollTo(0, 0); el.scrollTop = 0; });
