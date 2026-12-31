@@ -43,12 +43,12 @@ export async function api(path, { method = 'GET', body } = {}) {
 }
 
 /** Fetches an export part by part and saves it as one file. Nothing is saved unless every part arrived. */
-export async function downloadCsv(query, filename) {
+export async function downloadCsv(query, filename, path = '/listings/export') {
   const parts = [];
   let cursor = '';
   do {
     let res;
-    try { res = await call(`/listings/export?${query}${cursor && `&cursor=${cursor}`}`); } catch { throw new ApiError(0, 'The connection dropped, so nothing was downloaded. Try again.'); }
+    try { res = await call(`${path}?${query}${cursor && `&cursor=${cursor}`}`); } catch { throw new ApiError(0, 'The connection dropped, so nothing was downloaded. Try again.'); }
     if (!res.ok) throw new ApiError(res.status, (await res.json().catch(() => ({}))).error ?? 'The export failed, so nothing was downloaded. Try again.');
     parts.push(await res.blob());
     cursor = res.headers.get('x-next-cursor');
@@ -84,7 +84,7 @@ export async function act(button, work, done) {
 
 export const INTENTS = [['sale', 'For sale'], ['rent', 'For rent'], ['buy_requirement', 'Buyer looking'], ['rent_requirement', 'Tenant looking']];
 export const TYPES = [['flat', 'Flat'], ['plot', 'Plot'], ['villa', 'Villa'], ['office', 'Office'], ['shop', 'Shop'], ['warehouse', 'Warehouse']];
-export const BHKS = [[0.5, '1 RK'], [1, '1 BHK'], [1.5, '1.5 BHK'], [2, '2 BHK'], [2.5, '2.5 BHK'], [3, '3 BHK'], [3.5, '3.5 BHK'], [4, '4 BHK'], [5, '5 BHK']];
+export const BHKS = [[0.5, 'Studio or 1 RK'], [1, '1 BHK'], [1.5, '1.5 BHK'], [2, '2 BHK'], [2.5, '2.5 BHK'], [3, '3 BHK'], [3.5, '3.5 BHK'], [4, '4 BHK'], [5, '5 BHK']];
 export const STATUSES = ['New', 'Shortlisted', 'Contacted', 'Visit Scheduled', 'Closed', 'Rejected'].map((s) => [s, s]);
 export const labelOf = (list, value) => list.find(([v]) => String(v) === String(value))?.[1] ?? '';
 
@@ -139,7 +139,7 @@ export function rupees(n) {
 export const priceText = (l) => (!l.priceMin ? null : l.priceMax > l.priceMin ? `${rupees(l.priceMin)} to ${rupees(l.priceMax)}` : rupees(l.priceMin));
 export function bhkText(bhk) {
   const nums = bhk.filter((b) => b !== 0.5);
-  return [bhk.includes(0.5) && '1 RK', nums.length && `${nums.join('/')} BHK`].filter(Boolean).join(' / ');
+  return [bhk.includes(0.5) && 'Studio or 1 RK', nums.length && `${nums.join('/')} BHK`].filter(Boolean).join(' / ');
 }
 export const what = (l) => [bhkText(l.bhk), labelOf(TYPES, l.propertyType)].filter(Boolean).join(' ') || 'Property';
 export const where = (l) => [l.building, l.locality, l.city].filter(Boolean).join(', ');

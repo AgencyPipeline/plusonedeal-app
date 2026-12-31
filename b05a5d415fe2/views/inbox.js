@@ -23,7 +23,7 @@ export const LISTS = {
 const DETAIL_PICKS = [ // [filter, label, options, any]
   ['age', 'Freshness', [['new', 'New this week'], ['stale', 'Needs confirming again']], 'Any'], ['availability', 'Availability'], ['postedBy', 'Offered by'], ['readiness', 'Stage of building'], ['market', 'Market'], ['furnishing', 'Furnishing'],
   ['parking', 'Parking', [['1', 'With parking']], 'Any'], ['oc', 'OC'], ['distress', 'Distress sale'], ['heavyDeposit', 'Heavy deposit'], ['cobroke', 'Co-broking'], ['mandate', 'Mandate'],
-  ['yieldMin', 'Rental yield', [['3', '3% or more'], ['4', '4% or more'], ['5', '5% or more'], ['6', '6% or more'], ['8', '8% or more']], 'Any'], ['verified', 'Verified', [['yes', 'Something verified'], ['no', 'Nothing verified']], 'Any'], ['origin', 'Added', [['whatsapp', 'From WhatsApp'], ['manual', 'By hand']], 'Either way'],
+  ['yieldMin', 'Rental yield', [['3', '3% or more'], ['4', '4% or more'], ['5', '5% or more'], ['6', '6% or more'], ['8', '8% or more']], 'Any'], ['verified', 'Verified', [['yes', 'Something verified'], ['no', 'Nothing verified']], 'Any'], ['origin', 'Added', [['whatsapp', 'From WhatsApp'], ['manual', 'By hand'], ['import', 'From a file']], 'Either way'],
 ];
 const FOR_WANTED = ['age', 'furnishing', 'readiness', 'market', 'parking', 'cobroke', 'origin'];
 
@@ -34,7 +34,7 @@ export function inbox({ mode, user, view, preset }) {
 
   const filters = {};
   let now = review ? 'list' : 'board';
-  let next = null; let topId = null; let run = 0; let checkedAt = Date.now(); let stale = false; let scrollTop = 0; let pageTop = 0;
+  let next = null; let top = null; let run = 0; let checkedAt = Date.now(); let stale = false; let scrollTop = 0; let pageTop = 0;
   const query = (extra = {}) => new URLSearchParams(Object.entries({ state: review ? 'review' : 'accepted', kind, ...filters, fav: now === 'favourites' ? '1' : '', ...extra }).filter(([, v]) => v != null && v !== '')).toString();
 
   // ---- the two ways to show listings
@@ -43,10 +43,11 @@ export function inbox({ mode, user, view, preset }) {
   const table = h('div', { class: 'table' }, h('div', { class: 'row row-head', 'aria-hidden': 'true' }, h('span', {}, 'Price'), h('span', {}, 'Property'), h('span', {}, 'Group'), h('span', { class: 'cell-score' }, 'Match'), h('span', { class: 'head-status' }, review ? '' : 'Status')), list);
   const items = new Map();
   const kanban = review ? null : makeBoard({ query, user });
-  const fresh = h('button', { type: 'button', class: 'fresh', hidden: true, onclick: () => load() }, 'New posts have arrived. Show them');
+  const fresh = h('button', { type: 'button', class: 'fresh', hidden: true, onclick: () => { el.scrollTop = 0; window.scrollTo(0, 0); load({ landed: waiting }); } });
+  let waiting = new Set(); const said = h('p', { class: 'sr', role: 'status' });
   const first = h('div', { class: 'first-run', hidden: true });
 
-  async function load({ append = false, quiet = false } = {}) {
+  async function load({ append = false, quiet = false, landed = null } = {}) {
     const mine = ++run; const onBoard = now === 'board';
     stale = false; fresh.hidden = true;
     if (!append && !quiet) { first.hidden = true; if (onBoard) kanban.wait(); else { items.clear(); list.replaceChildren(...skeleton(6, 'row')); } }
@@ -54,14 +55,15 @@ export function inbox({ mode, user, view, preset }) {
     try {
       const d = onBoard ? await kanban.fetch() : await api(`/listings?${query(append ? { cursor: next } : {})}`);
       if (mine !== run) return;
-      if (onBoard) { if (kanban.busy()) { stale = true; return; } topId = kanban.show(d); first.hidden = kanban.size() > 0; if (!first.hidden) first.replaceChildren(emptyState()); }
+      if (onBoard) { if (kanban.busy()) { stale = true; return; } top = kanban.show(d); first.hidden = kanban.size() > 0; if (!first.hidden) first.replaceChildren(emptyState()); }
       else {
-        if (!append) { items.clear(); list.replaceChildren(); topId = d.listings[0]?.id ?? null; }
+        if (!append) { items.clear(); list.replaceChildren(); top = d.listings[0] ?? null; }
         next = d.next; more.hidden = !next;
         for (const l of d.listings) if (!items.has(l.id)) { const node = row(l, { review, user }); items.set(l.id, { l, node }); list.append(node); }
         bare();
       }
-      if (!append) checkedAt = Date.now();
+      if (!append) { checkedAt = Date.now(); waiting = new Set(); }
+      if (landed?.size) { for (const id of landed) (onBoard ? kanban.nodeOf(id) : items.get(id)?.node)?.classList.add('arrived'); said.textContent = `${landed.size} new ${landed.size === 1 ? 'post' : 'posts'} added`; }
       mark();
     } catch (e) {
       if (mine !== run) return;
@@ -182,7 +184,7 @@ export function inbox({ mode, user, view, preset }) {
   const title = h('div', { class: 'title-row' }, brandMark(), h('h1', {}, name));
   const bar = h('div', { class: 'bar' }, h('div', { class: 'bar-main' }, h('div', { class: 'search' }, icon('search'), search), picks, filterBtn, saved.picker), panel, chips, saved.remove, saved.form, known);
   const body = h('div', { class: 'list-body' });
-  const el = h('section', { class: 'list-pane', 'data-hue': HUE[mode] }, h('header', { class: 'list-head' }, title, toggle, csv, mode === 'inbox' && user.can.includes('edit') && h('a', { class: 'button add', href: '#/add', 'aria-label': 'Add a listing' }, icon('plus'), h('span', {}, 'Add')), orb(), intro && h('p', {}, intro)), segments, bar, fresh, first, body);
+  const el = h('section', { class: 'list-pane', 'data-hue': HUE[mode] }, h('header', { class: 'list-head' }, title, toggle, csv, mode === 'inbox' && user.can.includes('edit') && h('a', { class: 'button add', href: '#/add', 'aria-label': 'Add a listing' }, icon('plus'), h('span', {}, 'Add')), orb(), intro && h('p', {}, intro)), segments, bar, fresh, said, first, body);
   function place() { // on a phone every filter lives in the sheet; on a desktop the common ones stay in view
     if (phone.matches) { grid.prepend(picks); if (saved.picker) grid.prepend(saved.picker); if (csv) grid.append(csv); }
     else { filterBtn.before(picks); if (saved.picker) filterBtn.after(saved.picker); if (csv) (toggle || title).after(csv); }
@@ -229,15 +231,22 @@ export function inbox({ mode, user, view, preset }) {
   async function check() {
     if (document.hidden || !el.isConnected || !el.clientHeight || document.body.classList.contains('dragging')) return;
     checkedAt = Date.now(); const mine = run;
-    try { const { top } = await api(`/listings?${query({ peek: 1 })}`); if (mine === run && top && top !== topId) fresh.hidden = false; } catch { /* the next check will try again */ }
+    try {
+      const { fresh: ids } = await api(`/listings?${query({ peek: 1, after: top ? `${top.firstSeenAt}_${top.id}` : undefined })}`);
+      if (mine !== run || !ids.length) return;
+      // Someone at the top of the list, not in the middle of something, gets the new posts at once. Anyone else is asked.
+      const at = document.activeElement; const occupied = (body.contains(at) && at.matches('select, input, textarea, button')) || panel.open || el.scrollTop > 40 || window.scrollY > 40 || (now === 'board' && !kanban.atTop());
+      if (!occupied) { load({ quiet: true, landed: new Set(ids) }); return; }
+      waiting = new Set(ids); fresh.textContent = `${ids.length >= 50 ? '50 or more' : ids.length} new ${ids.length === 1 ? 'post' : 'posts'}. Show ${ids.length === 1 ? 'it' : 'them'}`; if (fresh.hidden) said.textContent = fresh.textContent; fresh.hidden = false;
+    } catch { /* the next check will try again */ }
   }
-  const poll = setInterval(check, 45000);
+  window.addEventListener('newest', check); // the menu asks every 15 seconds whether anything is new
 
   // A listing changed here or in the open listing beside this one.
   const changed = ({ detail: d }) => {
     if (d.reload) picksAt = 0; // profile and group names may have changed too
     if (d.saved && !d.reload) return;
-    if (d.gone && topId === d.id) topId = null;
+    
     let known_ = true;
     if (now === 'board') known_ = kanban.apply(d);
     else {
@@ -251,7 +260,7 @@ export function inbox({ mode, user, view, preset }) {
   };
   window.addEventListener('listing', changed);
 
-  cache.set(mode, { el, wake, keep: () => { pageTop = window.scrollY; }, close: () => { clearInterval(poll); window.removeEventListener('listing', changed); phone.removeEventListener('change', place); } });
+  cache.set(mode, { el, wake, keep: () => { pageTop = window.scrollY; }, close: () => { window.removeEventListener('newest', check); window.removeEventListener('listing', changed); phone.removeEventListener('change', place); } });
   place(); sync();
   if (preset) use(preset);
   show(review ? 'list' : view ?? 'board');

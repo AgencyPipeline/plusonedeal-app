@@ -4,6 +4,8 @@ import { announce, refreshLists, statusSelect } from '../pipeline.js';
 import { starButton } from './cards.js';
 import { checksSection, coreForm, counterpartsSection, detailsSection, submit } from './details.js';
 import { calcLink } from './calculators.js';
+import { postHistory } from './tracking.js';
+import { tracked } from './cards.js';
 
 const FLAGS = {
   intent_unknown: 'It is not clear whether this is a sale, a rental or a requirement.', intent_from_price: 'The post type was worked out from the price.',
@@ -32,17 +34,6 @@ function sharePanel(l) {
     h('div', { class: 'actions' }, wa, h('button', { type: 'button', onclick: copy }, 'Copy'), navigator.share && h('button', { type: 'button', onclick: () => navigator.share({ text: out.value }).catch(() => {}) }, 'More ways to share')),
     h('p', { class: 'hint' }, 'You choose who gets it and press send yourself. PlusOneDeal never sends WhatsApp messages.'));
   return el;
-}
-
-/** Everyone who posted this property, with each of their posts. */
-function sharers(sources) {
-  const people = new Map();
-  for (const s of sources) {
-    const key = s.phone ?? s.sender ?? s.id;
-    if (!people.has(key)) people.set(key, { name: s.sender, phone: s.phone, posts: [] });
-    people.get(key).posts.push(s);
-  }
-  return [...people.values()];
 }
 
 function reviewForm(l, reload) {
@@ -88,7 +79,7 @@ export function listing({ id, back, backLabel = 'Listings', user }) {
     const l = d.listing;
     const price = priceText(l);
     const facts = [['Price', price ? `${price}${l.pricePeriod === 'month' ? ' per month' : ''}${l.priceComputed ? ' (rate × area)' : ''}` : 'Not stated'], ['Rate', rateText(l)], ['Area', areaText(l)], ['Building', l.building ?? 'Not stated'], ['Location', [l.locality, l.city].filter(Boolean).join(', ') || 'Not stated'], ['Phone', l.phones.map(showPhone).join(', ') || 'None in the post'],
-      [d.sources.length ? 'Posted by' : 'Contact', [l.senderName, l.senderPhone && showPhone(l.senderPhone)].filter(Boolean).join(', ') || (d.sources.length ? 'Number hidden by WhatsApp' : 'Not given')], ['First seen', fullTime(l.firstSeenAt)], ['Read with', d.sources.length > 0 && `${Math.round(l.confidence * 100)}% confidence`]].filter(([, v]) => v);
+      [d.sources.length ? 'Posted by' : 'Contact', [l.senderName, l.senderPhone && showPhone(l.senderPhone)].filter(Boolean).join(', ') || (d.sources.length ? 'Number hidden by WhatsApp' : 'Not given')], ['First seen', fullTime(l.firstSeenAt)], ['Last seen', l.lastSeenAt > l.firstSeenAt && fullTime(l.lastSeenAt)], ['Read with', d.sources.length > 0 && `${Math.round(l.confidence * 100)}% confidence`]].filter(([, v]) => v);
     const phones = [...l.phones.map((p) => [p, 'Number in the post']), ...(l.senderPhone && !l.phones.includes(l.senderPhone) ? [[l.senderPhone, 'Person who posted it']] : [])];
 
     const note = h('textarea', { rows: 3, maxLength: 2000, required: true, 'aria-label': 'New note', placeholder: 'What happened on the call?', value: draft, oninput: () => { draft = note.value; } });
@@ -96,8 +87,6 @@ export function listing({ id, back, backLabel = 'Listings', user }) {
     const correcting = h('details', { class: 'fold' }, h('summary', {}, 'Correct the details'), reviewForm(l, load));
     const reload = (decision) => { if (decision && l.reviewState === 'review') window.location.hash = '#/review'; load(); };
 
-    const people = sharers(d.sources);
-    const places = new Map(d.sources.map((x) => [x.group, x])); const groupCount = places.size; const noun = d.sources.some((x) => x.kind === 'chat') ? 'chat' : 'group'; const nowOff = [...places.values()].filter((x) => !x.on).map((x) => x.group);
     const share = sharePanel(l);
     const shareBtn = h('button', { type: 'button', 'aria-expanded': 'false', onclick: () => { share.hidden = !share.hidden; shareBtn.setAttribute('aria-expanded', String(!share.hidden)); } }, 'Share');
     const undo = async () => { if (await act(null, () => api(`/listings/${id}/restore`, { method: 'POST' }), 'The listing is back')) { refreshLists(); window.location.hash = `#/listing/${id}`; window.dispatchEvent(new Event('hashchange')); } };
@@ -118,20 +107,18 @@ export function listing({ id, back, backLabel = 'Listings', user }) {
     el.replaceChildren(...[
       h('a', { class: 'back', href: l.reviewState === 'review' ? '#/review' : back }, icon('back'), h('span', {}, l.reviewState === 'review' ? 'To check' : backLabel)),
       h('header', { class: 'detail-head', 'data-hue': { sale: 'sale', rent: 'rent', buy_requirement: 'buyer', rent_requirement: 'tenant' }[l.intent] ?? 'plain' }, h('div', {}, intentTag(l.intent), l.reviewState === 'dismissed' && h('span', { class: 'tag tag-none' }, 'Dismissed')), h('h1', {}, [what(l), where(l)].filter(Boolean).join(' in ')),
-        h('p', { class: 'detail-price' }, price ?? 'Price not stated', price && l.pricePeriod === 'month' && h('span', {}, ' per month')),
+        h('p', { class: 'detail-price' }, price ?? 'Price not stated', price && l.pricePeriod === 'month' && h('span', {}, ' per month')), d.sources.length > 0 && tracked({ ...l, groupCount: new Set(d.sources.map((x) => x.group)).size, sharerCount: new Set(d.sources.map((x) => x.phone ?? x.sender ?? x.id)).size }),
         h('div', { class: 'actions' }, starButton(l), l.reviewState === 'accepted' && shareBtn, calcLink(l) && h('a', { class: 'button', href: calcLink(l) }, 'Calculate'), remove)),
       share,
       phones.length ? h('div', { class: 'contacts' }, phones.map(([p, n], i) => contact(p, n, i === 0))) : h('p', { class: 'hint' }, d.sources.length ? 'No number in the post, and WhatsApp hides the sender. Find the message in the group to reply.' : 'No contact number was added.'),
       l.reviewState === 'accepted' && h('div', { class: 'status-line' }, field('Status', statusSelect(l, user)), assignField(l, user, load)),
       compare,
+      d.sources.length > 0 && postHistory(l, may('export')),
       l.reviewState === 'accepted' && detailsSection(l, load, may('edit')), l.reviewState === 'accepted' && checksSection(l, load, may('edit')), l.reviewState === 'accepted' && counterpartsSection(l),
       d.matches.length > 0 && h('section', {}, h('h2', {}, 'Matches'), d.matches.map((m) => h('div', { class: 'match' }, h('strong', {}, `${m.score}% ${m.name}`), h('ul', { class: 'reasons' }, m.reasons.map((r) => h('li', { class: `reason-${r.result}` }, h('span', { class: 'sr' }, { yes: 'Fits: ', close: 'Close: ', no: 'Does not fit: ', unknown: 'Unknown: ' }[r.result]), r.note)))))),
       h('section', {}, h('h2', {}, 'Notes'), may('edit') && h('form', { class: 'note-form', onsubmit: async (e) => { e.preventDefault(); if (await act(save, () => api(`/listings/${id}/notes`, { method: 'POST', body: { body: note.value } }), 'Note added')) { draft = ''; load(); } } }, note, save, h('span', { class: 'hint' }, 'Notes cannot be edited or removed later.')),
         !d.notes.length && !may('edit') && h('p', { class: 'hint' }, 'No notes yet.'), d.notes.map((n) => h('article', { class: 'note' }, h('p', {}, n.body), h('footer', {}, `${n.author}, `, time(n.createdAt))))),
       d.history.length > 0 && h('section', {}, h('h2', {}, 'History'), h('ol', { class: 'moves' }, d.history.map((m) => h('li', {}, m.to ? stageIcon(m.to) : icon('person'), h('span', {}, m.to ? `${m.from} to ${m.to}` : m.assignedTo ? `Assigned to ${m.assignedTo}` : 'Assigned to nobody'), h('span', { class: 'hint' }, `${m.author ?? 'Someone'}, `, time(m.at)))))),
-      d.sources.length > 0 && h('section', {}, h('h2', {}, `Shared by ${people.length === 1 ? '1 person' : `${people.length} people`} in ${groupCount === 1 ? `1 ${noun}` : `${groupCount} ${noun}s`}`), nowOff.length > 0 && h('p', { class: 'hint' }, `${nowOff.join(', ')} ${nowOff.length === 1 ? 'is' : 'are'} switched off now, so new posts from there are not saved.`),
-        h('ul', { class: 'sources' }, people.map((p) => h('li', {}, h('strong', {}, p.name ?? 'Unknown sender'), h('span', { class: 'hint' }, p.phone ? ` ${showPhone(p.phone)}` : ' number hidden by WhatsApp'),
-          p.posts.map((x) => h('details', {}, h('summary', {}, `${x.group}, `, time(x.sentAt)), x.via.length > 0 && h('p', { class: 'hint' }, `Seen by the WhatsApp of ${x.via.join(' and ')}.`), h('pre', { class: 'raw', dir: 'auto' }, x.text))))))),
     ].filter(Boolean));
   }
   load().then(() => { if (window.innerWidth < 1100) window.scrollTo(0, 0); el.scrollTop = 0; });

@@ -14,10 +14,15 @@ export function starButton(l) {
 }
 
 const place = (l) => [l.locality, l.city].filter(Boolean).join(', ');
-const source = (l) => (l.origin === 'manual' && !l.groupCount ? 'Added by hand' : fromGroup(l));
+const source = (l) => (l.origin === 'manual' && !l.groupCount ? 'Added by hand' : l.origin === 'import' && !l.groupCount ? 'From a file' : fromGroup(l));
 const fromGroup = (l) => (l.groupCount > 1 ? `${l.groupName} +${l.groupCount - 1}` : l.groupName);
 const when = (l) => h('time', { dateTime: new Date(l.firstSeenAt).toISOString(), title: fullTime(l.firstSeenAt) }, ago(l.firstSeenAt));
-const seen = (l) => (l.sharerCount > 1 ? `Shared by ${l.sharerCount} people` : l.timesSeen > 1 ? `Posted ${l.timesSeen} times` : null);
+const SHORT = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short' });
+const n = (x, one, many = `${one}s`) => `${x} ${x === 1 ? one : many}`;
+/** How often it was posted, in how many groups, by how many people, and from when to when. */
+export const tracked = (l) => (l.origin === 'manual' && !l.groupCount ? null : h('span', { class: `tracked${l.timesSeen > 1 ? ' again' : ''}`, title: `First seen ${fullTime(l.firstSeenAt)}, last seen ${fullTime(l.lastSeenAt)}` },
+  h('b', {}, icon('repeat'), l.timesSeen > 1 ? `Posted ${l.timesSeen} times` : 'Posted once'), l.groupCount > 0 && h('span', {}, n(l.groupCount, 'group')), l.sharerCount > 0 && h('span', {}, n(l.sharerCount, 'poster')),
+  l.timesSeen > 1 && h('span', { class: 'tracked-when' }, `First ${SHORT.format(new Date(l.firstSeenAt))}, last ${ago(l.lastSeenAt)}`)));
 const price = (l) => { const p = priceText(l); return h('span', { class: `price${p ? '' : ' none'}` }, p ?? 'Price not stated', p && l.pricePeriod === 'month' && h('small', {}, ' a month')); };
 /** The few things worth knowing before opening it, most urgent first. */
 function flags(l) {
@@ -36,7 +41,7 @@ export function boardCard(l, user) {
   const open = h('a', { class: 'kcard-main', href: `#/listing/${l.id}` },
     h('span', { class: 'kcard-top' }, intentTag(l.intent), h('span', { class: 'kcard-right' }, score(l), holder(l))), price(l),
     h('span', { class: 'title' }, [what(l), areaText(l)].filter(Boolean).join(', ')),
-    l.building && h('span', { class: 'society' }, l.building), h('span', { class: 'place' }, place(l) || 'Location not stated'), flags(l),
+    l.building && h('span', { class: 'society' }, l.building), h('span', { class: 'place' }, place(l) || 'Location not stated'), flags(l), tracked(l),
     h('span', { class: 'source' }, icon('groups'), h('span', { class: 'cut' }, source(l) ?? 'Unknown group'), when(l)));
   open.draggable = false;
   return h('li', { class: 'kcard', 'data-hue': HUE[l.intent] ?? 'plain', 'data-id': l.id }, open, h('div', { class: 'kcard-foot' }, statusSelect(l, user), starButton(l)));
@@ -46,8 +51,8 @@ export function row(l, { review, user }) {
   return h('li', { class: 'row', 'data-hue': HUE[l.intent] ?? 'plain', 'data-id': l.id },
     h('a', { class: 'row-main', href: `#/listing/${l.id}` },
       h('span', { class: 'cell-price' }, price(l), intentTag(l.intent)),
-      h('span', { class: 'cell-what' }, h('span', { class: 'title' }, [what(l), l.building].filter(Boolean).join(', ')), h('span', { class: 'cut sub' }, [place(l), areaText(l)].filter(Boolean).join(' · ') || l.text.replace(/\s+/g, ' ')), flags(l)),
-      h('span', { class: 'cell-source' }, h('span', { class: 'cut' }, source(l) ?? 'Unknown group'), h('span', { class: 'sub' }, when(l), seen(l) && ` · ${seen(l)}`)),
+      h('span', { class: 'cell-what' }, h('span', { class: 'title' }, [what(l), l.building].filter(Boolean).join(', ')), h('span', { class: 'cut sub' }, [place(l), areaText(l)].filter(Boolean).join(' · ') || l.text.replace(/\s+/g, ' ')), flags(l), tracked(l)),
+      h('span', { class: 'cell-source' }, h('span', { class: 'cut' }, source(l) ?? 'Unknown group'), h('span', { class: 'sub' }, when(l))),
       h('span', { class: 'cell-score' }, score(l), holder(l))),
     h('div', { class: 'row-side' }, !review && statusSelect(l, user), starButton(l)));
 }

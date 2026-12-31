@@ -79,6 +79,8 @@ export function board({ query, user }) {
   return {
     el, apply,
     busy: () => document.body.classList.contains('dragging'),
+    nodeOf: (id) => cols.map((c) => c.items.get(id)?.node).find(Boolean),
+    atTop: () => cols[0].el.querySelector('.kcol-scroll').scrollTop < 40,
     size: () => cols.reduce((n, c) => n + c.count, 0),
     wait() { for (const c of cols) { c.items.clear(); c.more.hidden = true; c.n.textContent = ''; c.tabN.textContent = ''; c.list.replaceChildren(...skeleton(c.status === 'New' ? 3 : 1, 'kcard')); } },
     async fetch() { return api(`/listings/board?${query()}`); },
@@ -92,7 +94,7 @@ export function board({ query, user }) {
         draw(c);
       }
       here();
-      return d.columns.flatMap((c) => c.listings).sort((a, b) => b.firstSeenAt - a.firstSeenAt || (a.id < b.id ? 1 : -1))[0]?.id ?? null;
+      return d.columns.flatMap((c) => c.listings).sort((a, b) => b.firstSeenAt - a.firstSeenAt || (a.id < b.id ? 1 : -1))[0] ?? null;
     },
     fail(message, again) { for (const c of cols) { c.items.clear(); c.list.replaceChildren(); } cols[0].list.replaceChildren(h('li', {}, empty('The board did not load', message, h('button', { type: 'button', onclick: again }, 'Try again')))); },
     restore() { track.scrollLeft = spots.left; for (const c of cols) c.el.querySelector('.kcol-scroll').scrollTop = c.top; here(); },

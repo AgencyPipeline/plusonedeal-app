@@ -1,4 +1,4 @@
-import { api, ago, empty, forget, h, toast } from './lib.js';
+import { api, ago, empty, forget, fullTime, h, toast } from './lib.js';
 import { login } from './views/login.js';
 import { icon, mark } from './icons.js';
 import { LISTS, forgetLists, inbox, keepPlace, lastView } from './views/inbox.js';
@@ -6,8 +6,12 @@ import { overview } from './views/overview.js';
 import { calculators } from './views/calculators.js';
 import { addListing } from './views/details.js';
 import { listing } from './views/listing.js';
+import { jodi } from './views/jodi.js';
+import { group, poster, tracking } from './views/tracking.js';
+import { importer } from './views/import.js';
 import { whatsapp } from './views/whatsapp.js';
-import { alerts, deleted, groups, profiles, setAside } from './views/manage.js';
+import { alerts, deleted, profiles, setAside } from './views/manage.js';
+import { groups } from './views/groups.js';
 import { API } from './config.js';
 import { activity, people } from './views/people.js';
 import { saveTheme, themePicker } from './views/skyline.js';
@@ -16,18 +20,19 @@ const app = document.getElementById('app');
 let lastList = 'inbox';
 let me = null;
 let shell = null;
-const can = (p) => p == null || [p].flat().some((x) => me.user.can.includes(x));
+const can = (p) => p === 'jodi' ? can('listings') && can('requirements') :  p == null || [p].flat().some((x) => me.user.can.includes(x));
 const WA = ['whatsapp', 'whatsapp_own'];
 let split = null; // the list with the open listing beside it; kept while moving between listings
 
 const NAV = [
-  ['overview', 'Overview', () => 0, null, 'home'], ['whatsapp', 'Connect WhatsApp', () => 0, WA, 'phone'], ['groups', 'Groups & Chats', () => 0, WA, 'groups'], ['inbox', 'Listings', () => 0, 'listings', 'board'], ['wanted', 'Requirements', () => 0, 'requirements', 'wanted'], ['investors', 'Investors', () => 0, 'investors', 'yield'], ['review', 'To check', () => me.review, 'review', 'check'], ['alerts', 'Alerts', () => me.unread, null, 'bell'], ['profiles', 'Profiles', () => 0, 'profiles', 'target'], ['calculators', 'Calculators', () => 0, null, 'calc'],
-  ['set-aside', 'Set aside', () => 0, 'review', 'aside'], ['deleted', 'Deleted', () => 0, 'deleted', 'trash'], ['people', 'People', () => 0, 'users', 'person'], ['activity', 'Activity', () => 0, 'activity', 'clock'],
+  ['overview', 'Overview', () => 0, null, 'home'], ['whatsapp', 'Connect WhatsApp', () => 0, WA, 'phone'], ['groups', 'Groups & Chats', () => 0, WA, 'groups'], ['inbox', 'Listings', () => 0, 'listings', 'board'], ['wanted', 'Requirements', () => 0, 'requirements', 'wanted'], ['tracking', 'Post tracking', () => 0, 'listings', 'track'], ['jodi', 'Jodi', () => 0, 'jodi', 'pair'], ['investors', 'Investors', () => 0, 'investors', 'yield'], ['review', 'To check', () => me.review, 'review', 'check'], ['alerts', 'Alerts', () => me.unread, null, 'bell'], ['profiles', 'Profiles', () => 0, 'profiles', 'target'], ['calculators', 'Calculators', () => 0, null, 'calc'],
+  ['import', 'Import a file', () => 0, 'import', 'upload'], ['set-aside', 'Set aside', () => 0, 'review', 'aside'], ['deleted', 'Deleted', () => 0, 'deleted', 'trash'], ['people', 'People', () => 0, 'users', 'person'], ['activity', 'Activity', () => 0, 'activity', 'clock'],
 ];
 // Every screen has its own colour, in the menu and across its top.
-const HUE = { overview: 'sale', whatsapp: 'tenant', groups: 'tenant', inbox: 'sale', wanted: 'buyer', investors: 'invest', review: 'check', alerts: 'rent', profiles: 'invest', calculators: 'buyer', people: 'rent', add: 'sale' };
-/** These sit in the phone's bottom bar, the rest under More. WhatsApp is there until the person has linked their own number. */
-const onPhone = () => ['overview', 'inbox', can('whatsapp_own') && !me.whatsapp.accounts.some((a) => a.mine && a.linked) ? 'whatsapp' : 'wanted', 'alerts'];
+const PART_OF = { poster: 'tracking', group: 'tracking', lead: 'leads', 'lead-add': 'leads' }; // screens opened from a menu line keep it marked
+const HUE = { tracking: 'buyer', overview: 'sale', whatsapp: 'tenant', groups: 'tenant', inbox: 'sale', wanted: 'buyer', jodi: 'rent', import: 'invest', investors: 'invest', review: 'check', alerts: 'rent', profiles: 'invest', calculators: 'buyer', people: 'rent', add: 'sale' };
+/** These sit in the phone's bottom bar, the rest under More. Connect WhatsApp is always there, and fixed at the foot of the menu on a computer. */
+const onPhone = () => ['overview', 'inbox', can(WA) ? 'whatsapp' : 'wanted', 'alerts'];
 
 function buildShell() {
   const nav = h('nav', { 'aria-label': 'Main' });
@@ -45,14 +50,14 @@ function buildShell() {
 function drawChrome() {
   const here = route().name;
   const mine = NAV.filter((n) => can(n[3]));
-  shell.main.dataset.hue = HUE[here === 'listing' ? lastList : here] ?? 'plain';
-  const isHere = (key) => key === here || (here === 'listing' && key === lastList);
+  const at = PART_OF[here] ?? here; shell.main.dataset.hue = HUE[here === 'listing' ? lastList : at] ?? 'plain';
+  const isHere = (key) => key === at || (here === 'listing' && key === lastList);
   const link = ([key, label, count, , i]) => {
     const n = count();
     return h('a', { class: 'nav-item', 'data-hue': HUE[key] ?? 'plain', href: `#/${key}`, 'aria-current': isHere(key) ? 'page' : null }, icon(i), h('span', {}, label), n > 0 && h('span', { class: 'count' }, n > 99 ? '99+' : n));
   };
   const bar = onPhone(); const rest = mine.filter(([key]) => !bar.includes(key)); const waiting = rest.reduce((n, [, , count]) => n + count(), 0);
-  shell.nav.replaceChildren(...mine.map(link));
+  shell.nav.replaceChildren(...mine.filter(([key]) => key !== 'whatsapp').map(link));
   shell.rest.replaceChildren(...rest.map(link));
   shell.bottom.replaceChildren(...bar.map((key) => mine.find((n) => n[0] === key)).filter(Boolean).map((n) => link(n[0] === 'whatsapp' ? ['whatsapp', 'WhatsApp', ...n.slice(2)] : n)), h('button', { type: 'button', class: 'nav-item', 'aria-haspopup': 'dialog', 'aria-current': rest.some(([key]) => isHere(key)) ? 'page' : null, onclick: () => shell.sheet.showModal() }, icon('more'), h('span', {}, 'More'), waiting > 0 && h('span', { class: 'count' }, waiting > 99 ? '99+' : waiting)));
   const { server: b, accounts, linked, connected } = me.whatsapp; const opens = can(WA);
@@ -66,7 +71,8 @@ function drawChrome() {
   const dead = accounts.reduce((n, a) => n + a.deadLetters, 0);
   const problem = (tone === 'off' && here === 'overview' ? null : wa) ?? (dead > 0 && can('users') ? `${dead} messages could not be delivered and are kept on the server. Ask the operator to look.` : null)
     ?? (me.failedAlerts > 0 ? 'Some of your alerts could not be sent. Check Telegram and email under Alerts.' : null);
-  for (const slot of shell.links) slot.replaceChildren(h(opens ? 'a' : 'span', { class: 'link-state', ...(opens ? { href: '#/whatsapp' } : {}) }, h('span', { class: `dot dot-${tone}` }), `WhatsApp ${label}`));
+  shell.bottom.querySelector('a[href="#/whatsapp"]')?.append(h('span', { class: `dot dot-${tone}` }), h('span', { class: 'sr' }, label));
+  for (const slot of shell.links) slot.replaceChildren(h(opens ? 'a' : 'span', { class: 'connect-item', 'data-hue': 'tenant', ...(opens ? { href: '#/whatsapp', 'aria-current': here === 'whatsapp' ? 'page' : null } : {}) }, h('span', { class: 'connect-icon' }, icon('phone'), h('span', { class: `dot dot-${tone}` })), h('span', { class: 'connect-text' }, h('b', {}, opens ? 'Connect WhatsApp' : 'WhatsApp'), h('span', {}, label[0].toUpperCase() + label.slice(1)))), me.newest && h('span', { class: 'last-post', title: fullTime(me.newest.at) }, h('span', { class: 'live-dot', 'aria-hidden': 'true' }), `Last post ${ago(me.newest.at)}`));
   shell.notice.hidden = !problem;
   shell.notice.replaceChildren(h('span', {}, problem ?? ''), ...(wa && opens && here !== 'whatsapp' ? [h('a', { href: '#/whatsapp' }, b?.online ? 'Connect WhatsApp' : 'See details')] : []));
 }
@@ -103,7 +109,9 @@ function render() {
   if (split) split.listOnly = false;
   shell.el.classList.remove('board-on');
   if (name === 'add' && can('edit')) view = addListing(ctx);
-  else if (allowed && !LISTS[name] && can(allowed[3])) view = { activity, overview, calculators, alerts, profiles, whatsapp, groups, people, deleted, 'set-aside': setAside }[name](ctx);
+  else if (name === 'poster' && id && can('listings')) view = poster({ id, ...ctx });
+  else if (name === 'group' && id && can('listings')) view = group({ id, ...ctx });
+  else if (allowed && !LISTS[name] && can(allowed[3])) view = { activity, tracking, jodi, import: importer, overview, calculators, alerts, profiles, whatsapp, groups, people, deleted, 'set-aside': setAside }[name]({ id, ...ctx });
   else view = empty('Page not found', 'Choose a screen from the menu.');
   shell.main.replaceChildren(view);
   shell.main.scrollTop = 0; window.scrollTo(0, 0);
@@ -124,11 +132,12 @@ async function loadNewest() {
 async function refresh() {
   if (!me) return;
   try {
-    const before = me.unread; const could = String(me.user.can);
+    const before = me.unread; const newest = me.newest?.id; const could = String(me.user.can);
     const { version } = me; me = await api('/me');
     if (version && me.version !== version) update = true;
     if (String(me.user.can) !== could) { forgetLists(); split = null; shell = buildShell(); app.replaceChildren(shell.el); render(); toast('An admin changed what you can do here. The menu is up to date.'); return; }
     drawChrome();
+    if (me.newest && me.newest.id !== newest) window.dispatchEvent(new Event('newest')); // the open screen brings itself up to date
     if (me.unread > before) toast(me.unread - before === 1 ? 'A new post matches one of your profiles' : `${me.unread - before} new matches`, { href: '#/alerts' });
   } catch { /* shown when the person next does something */ }
 }
@@ -158,6 +167,6 @@ document.addEventListener('keydown', (e) => { // Escape closes the open listing
   if (e.key === 'Escape' && me && route().name === 'listing' && !document.querySelector('dialog[open]') && !e.target.closest?.('input, textarea, select')) window.location.hash = `#/${lastList}`;
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
-setInterval(() => { if (!document.hidden) refresh(); }, 30000);
+setInterval(() => { if (!document.hidden) refresh(); }, 15000);
 start();
 if (API) loadNewest();
