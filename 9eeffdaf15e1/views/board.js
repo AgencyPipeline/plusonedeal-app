@@ -5,7 +5,7 @@ import { dragCards } from '../drag.js';
 import { boardCard, skeleton, swap } from './cards.js';
 
 /** Six columns, one per status. `query()` gives the filters that are on right now. */
-export function board({ query }) {
+export function board({ query, user }) {
   let limit = 100;
   const spots = { left: 0 }; // where the person had scrolled to, because hiding the board forgets it
   const cols = STATUSES.map(([status]) => {
@@ -23,7 +23,7 @@ export function board({ query }) {
   });
   const track = h('div', { class: 'board', tabIndex: -1 }, cols.map((c) => c.el));
   const tabs = h('div', { class: 'ktabs', role: 'group', 'aria-label': 'Go to a stage' }, cols.map((c) => c.tab));
-  const el = h('div', { class: 'board-view' }, tabs, track, h('p', { class: 'board-hint hint' }, h('span', { class: 'for-mouse' }, 'Drag a card to another column, or use the status menu on it.'), h('span', { class: 'for-touch' }, 'Hold a card, then drag it to another stage. Or use the status menu on it.')));
+  const el = h('div', { class: 'board-view' }, tabs, track, user.can.includes('edit') && h('p', { class: 'board-hint hint' }, h('span', { class: 'for-mouse' }, 'Drag a card to another column, or use the status menu on it.'), h('span', { class: 'for-touch' }, 'Hold a card, then drag it to another stage. Or use the status menu on it.')));
 
   const showCount = (c) => (c.count >= limit ? `${limit - 1}+` : String(c.count));
   function draw(c) {
@@ -33,7 +33,7 @@ export function board({ query }) {
     if (!c.items.size) c.list.replaceChildren(h('li', { class: 'kcol-empty' }, c.count ? 'More cards are below' : c.status === 'New' ? 'New posts land here' : 'Nothing here yet'));
     else c.list.querySelector('.kcol-empty, .bones')?.remove();
   }
-  function add(c, listings) { for (const l of listings) { if (c.items.has(l.id)) continue; const node = boardCard(l); c.items.set(l.id, { l, node }); c.list.append(node); } }
+  function add(c, listings) { for (const l of listings) { if (c.items.has(l.id)) continue; const node = boardCard(l, user); c.items.set(l.id, { l, node }); c.list.append(node); } }
   const newest = (a, b) => b.l.firstSeenAt - a.l.firstSeenAt || (a.l.id < b.l.id ? 1 : -1);
   const find = (id) => { for (const c of cols) if (c.items.has(id)) return { c, item: c.items.get(id) }; return null; };
   const bump = (c, by) => { if (c.count < limit || by < 0 && !c.next) c.count += by; };
@@ -53,7 +53,7 @@ export function board({ query }) {
     const to = cols.find((x) => x.status === l.status);
     if (favourite !== undefined && item.node.contains(document.activeElement)) { item.l.favourite = favourite; return true; }
     const focused = item.node.contains(document.activeElement);
-    const fresh = { l, node: boardCard(l) };
+    const fresh = { l, node: boardCard(l, user) };
     if (to === c) { swap(item.node, fresh.node); c.items.set(id, fresh); return true; }
     item.node.remove(); c.items.delete(id); bump(c, -1); draw(c);
     if (to.el.hidden) return true;
@@ -62,7 +62,7 @@ export function board({ query }) {
     return true;
   }
 
-  dragCards(el, track, {
+  if (user.can.includes('edit')) dragCards(el, track, {
     labelFor: () => 'Drop on another stage',
     onDrop: (id, status) => { const at = find(id); if (at) moveTo(at.item.l, status); },
   });

@@ -71,19 +71,19 @@ function facts(l) {
   return shown.length ? h('div', { class: 'fact-groups' }, shown) : h('p', { class: 'hint' }, 'Nothing beyond the basics yet. Add what you learn on the call.');
 }
 
-export function detailsSection(l, reload) {
+export function detailsSection(l, reload, may) {
   const form = detailsForm(l.details, l.intent); const save = h('button', { class: 'primary' }, 'Save details');
   const edit = h('details', { class: 'fold' }, h('summary', {}, 'Edit deal details'), h('form', { class: 'panel', onsubmit: async (e) => {
     e.preventDefault();
     if (await submit(save, form.read, (details) => api(`/listings/${l.id}/details`, { method: 'PUT', body: { details } }), 'Details saved')) reload();
   } }, form.el, h('div', { class: 'actions' }, save)));
-  return h('section', {}, h('h2', {}, 'Deal details'), facts(l), edit);
+  return h('section', {}, h('h2', {}, 'Deal details'), facts(l), may && edit);
 }
 
 const NEEDED = { sale: ['availability', 'price', 'area', 'title', 'approvals', 'possession'], rent: ['availability', 'price', 'area', 'possession'] };
 
 /** What a person has confirmed. Everything else is only what the post claimed. */
-export function checksSection(l, reload) {
+export function checksSection(l, reload, may) {
   if (!isOffer(l)) return null;
   const save = (el, check, method, done) => act(el, () => api(`/listings/${l.id}/checks`, { method: 'PUT', body: { check, method } }), done).then((ok) => { if (ok) reload(); else el.value = l.checks[check]?.method ?? 'none'; });
   const still = h('button', { type: 'button', onclick: () => save(still, 'availability', 'owner', 'Marked as still available') }, 'Still available');
@@ -91,11 +91,11 @@ export function checksSection(l, reload) {
     const c = l.checks[key];
     const pick = select(methodsFor(key), c?.method ?? 'none', { 'aria-label': `${label}: how it was verified`, onchange: () => save(pick, key, pick.value, pick.value === 'none' ? `${label} is no longer verified` : `${label} verified`) });
     pick.prepend(h('option', { value: 'none' }, 'Not verified')); pick.value = c?.method ?? 'none';
-    return h('li', { class: c ? 'checked' : '' }, h('div', {}, h('strong', {}, label), h('span', { class: 'hint' }, c ? [`${METHODS.find(([m]) => m === c.method)?.[1]}, ${c.by}, `, time(c.at)] : key === 'title' ? 'Not verified. Needs a lawyer.' : 'Not verified')), pick);
+    return h('li', { class: c ? 'checked' : '' }, h('div', {}, h('strong', {}, label), h('span', { class: 'hint' }, c ? [`${METHODS.find(([m]) => m === c.method)?.[1]}, ${c.by}, `, time(c.at)] : key === 'title' ? 'Not verified. Needs a lawyer.' : 'Not verified')), may && pick);
   });
   return h('section', {}, h('h2', {}, 'What is verified'),
     isStale(l) && h('div', { class: 'warn' }, h('span', {}, `Nobody has seen or confirmed this for more than ${STALE_DAYS[l.intent]} days. Last seen `, time(lastConfirmed(l)), '. Ask before you offer it.')),
-    h('ul', { class: 'checks' }, rows), h('div', { class: 'actions' }, still), h('p', { class: 'hint' }, 'A post is only a claim. Changing a figure removes its verification.'));
+    h('ul', { class: 'checks' }, rows), may && h('div', { class: 'actions' }, still), h('p', { class: 'hint' }, 'A post is only a claim. Changing a figure removes its verification.'));
 }
 
 /** Posts on the other side that fit this one. */

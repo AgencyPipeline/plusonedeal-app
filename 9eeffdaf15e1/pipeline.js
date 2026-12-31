@@ -31,7 +31,8 @@ export function moveTo(l, to, { undoing = false } = {}) {
 }
 
 /** The status dropdown on every card and row: the way to move a listing without dragging. */
-export function statusSelect(l) {
+export function statusSelect(l, user) {
+  if (!user.can.includes('edit')) return h('span', { class: 'status status-fixed' }, stageIcon(l.status), h('span', {}, l.status));
   const el = h('select', { 'aria-label': `Status of ${what(l)}` }, STATUSES.map(([v]) => h('option', { value: v }, v)));
   el.value = l.status;
   let arrows = false; let timer; let sent = false; // moving the card takes it off the page, which also fires blur

@@ -7,17 +7,20 @@ import { calculators } from './views/calculators.js';
 import { addListing } from './views/details.js';
 import { listing } from './views/listing.js';
 import { whatsapp } from './views/whatsapp.js';
-import { alerts, deleted, groups, people, profiles, setAside } from './views/manage.js';
+import { alerts, deleted, groups, profiles, setAside } from './views/manage.js';
+import { activity, people } from './views/people.js';
 
 const app = document.getElementById('app');
 let lastList = 'inbox';
 let me = null;
 let shell = null;
+const can = (p) => p == null || [p].flat().some((x) => me.user.can.includes(x));
+const WA = ['whatsapp', 'whatsapp_own'];
 let split = null; // the list with the open listing beside it; kept while moving between listings
 
 const NAV = [
-  ['overview', 'Overview', () => 0, null, 'home'], ['inbox', 'Listings', () => 0, null, 'board'], ['wanted', 'Requirements', () => 0, null, 'wanted'], ['investors', 'Investors', () => 0, null, 'yield'], ['review', 'To check', () => me.review, null, 'check'], ['alerts', 'Alerts', () => me.unread, null, 'bell'], ['profiles', 'Profiles', () => 0, null, 'target'], ['calculators', 'Calculators', () => 0, null, 'calc'],
-  ['whatsapp', 'WhatsApp', () => 0, ['admin', 'client'], 'phone'], ['groups', 'Groups & Chats', () => 0, ['admin', 'client'], 'groups'], ['set-aside', 'Set aside', () => 0, null, 'aside'], ['deleted', 'Deleted', () => 0, ['admin', 'client'], 'trash'], ['people', 'People', () => 0, ['admin'], 'person'],
+  ['overview', 'Overview', () => 0, null, 'home'], ['inbox', 'Listings', () => 0, 'listings', 'board'], ['wanted', 'Requirements', () => 0, 'requirements', 'wanted'], ['investors', 'Investors', () => 0, 'investors', 'yield'], ['review', 'To check', () => me.review, 'review', 'check'], ['alerts', 'Alerts', () => me.unread, null, 'bell'], ['profiles', 'Profiles', () => 0, 'profiles', 'target'], ['calculators', 'Calculators', () => 0, null, 'calc'],
+  ['whatsapp', 'WhatsApp', () => 0, WA, 'phone'], ['groups', 'Groups & Chats', () => 0, WA, 'groups'], ['set-aside', 'Set aside', () => 0, 'review', 'aside'], ['deleted', 'Deleted', () => 0, 'deleted', 'trash'], ['people', 'People', () => 0, 'users', 'person'], ['activity', 'Activity', () => 0, 'activity', 'clock'],
 ];
 const ON_PHONE = ['overview', 'inbox', 'wanted', 'alerts']; // these sit in the phone's bottom bar, the rest under More
 
@@ -36,7 +39,7 @@ function buildShell() {
 
 function drawChrome() {
   const here = route().name;
-  const mine = NAV.filter((n) => !n[3] || n[3].includes(me.user.role));
+  const mine = NAV.filter((n) => can(n[3]));
   const isHere = (key) => key === here || (here === 'listing' && key === lastList);
   const link = ([key, label, count, , i]) => {
     const n = count();
@@ -45,19 +48,21 @@ function drawChrome() {
   const rest = mine.filter(([key]) => !ON_PHONE.includes(key)); const waiting = rest.reduce((n, [, , count]) => n + count(), 0);
   shell.nav.replaceChildren(...mine.map(link));
   shell.rest.replaceChildren(...rest.map(link));
-  shell.bottom.replaceChildren(...ON_PHONE.map((key) => link(mine.find((n) => n[0] === key))), h('button', { type: 'button', class: 'nav-item', 'aria-haspopup': 'dialog', 'aria-current': rest.some(([key]) => isHere(key)) ? 'page' : null, onclick: () => shell.sheet.showModal() }, icon('more'), h('span', {}, 'More'), waiting > 0 && h('span', { class: 'count' }, waiting > 99 ? '99+' : waiting)));
-  const b = me.bridge; const owner = me.user.role !== 'team';
+  shell.bottom.replaceChildren(...ON_PHONE.map((key) => mine.find((n) => n[0] === key)).filter(Boolean).map(link), h('button', { type: 'button', class: 'nav-item', 'aria-haspopup': 'dialog', 'aria-current': rest.some(([key]) => isHere(key)) ? 'page' : null, onclick: () => shell.sheet.showModal() }, icon('more'), h('span', {}, 'More'), waiting > 0 && h('span', { class: 'count' }, waiting > 99 ? '99+' : waiting)));
+  const { server: b, accounts, linked, connected } = me.whatsapp; const opens = can(WA);
+  const lost = accounts.filter((a) => a.linked && !a.unlinking && ['logged_out', 'not_paired', 'blocked'].includes(a.state)); const first = lost.find((a) => a.mine) ?? lost[0];
   // [short state, tone, banner]. No banner while things are fine or repairing themselves.
-  const [label, tone, wa] = !b ? ['not set up', 'off', 'WhatsApp is not set up yet. Posts will arrive once the server is ready and the number is linked.']
+  const [label, tone, wa] = !b ? ['not set up', 'off', 'WhatsApp is not set up yet. Posts will arrive once the server is ready and a number is linked.']
     : !b.online ? ['server quiet', 'bad', `New posts are not arriving. The WhatsApp server last answered ${ago(b.lastSeenAt)}.`]
-      : b.unlinking ? ['disconnecting', 'wait', null]
-        : { connected: ['connected', 'good', null], blocked: ['refused', 'bad', 'WhatsApp refused the connection. Check the phone for a message from WhatsApp.'], starting: ['reconnecting', 'wait', null], connecting: ['reconnecting', 'wait', null] }[b.state]
-          ?? (b.linked ? ['logged out', 'bad', 'WhatsApp is logged out, so new posts are not arriving. Kindly connect it again.'] : ['not linked', 'off', 'WhatsApp is not linked yet, so no posts can arrive.']);
-  const problem = wa ?? (b?.deadLetters > 0 && me.user.role === 'admin' ? `${b.deadLetters} messages could not be delivered and are kept on the server. Ask the operator to look.` : null)
+      : !linked ? ['not linked', 'off', 'No WhatsApp is linked yet, so no posts can arrive.']
+        : [linked === 1 ? (connected ? 'connected' : first ? 'logged out' : 'reconnecting') : `${connected} of ${linked} connected`, first ? 'bad' : connected === linked ? 'good' : 'wait',
+          !first ? null : lost.length > 1 ? `${lost.length} WhatsApp numbers are logged out, so their new posts are not arriving.` : first.state === 'blocked' ? `WhatsApp refused the connection of ${first.mine ? 'your number' : first.label}. Check the phone for a message from WhatsApp.` : first.mine ? 'Your WhatsApp is logged out, so its new posts are not arriving. Kindly connect it again.' : `${first.label}'s WhatsApp is logged out, so its new posts are not arriving.`];
+  const dead = accounts.reduce((n, a) => n + a.deadLetters, 0);
+  const problem = wa ?? (dead > 0 && can('users') ? `${dead} messages could not be delivered and are kept on the server. Ask the operator to look.` : null)
     ?? (me.failedAlerts > 0 ? 'Some of your alerts could not be sent. Check Telegram and email under Alerts.' : null);
-  for (const slot of shell.links) slot.replaceChildren(h(owner ? 'a' : 'span', { class: 'link-state', ...(owner ? { href: '#/whatsapp' } : {}) }, h('span', { class: `dot dot-${tone}` }), `WhatsApp ${label}`));
+  for (const slot of shell.links) slot.replaceChildren(h(opens ? 'a' : 'span', { class: 'link-state', ...(opens ? { href: '#/whatsapp' } : {}) }, h('span', { class: `dot dot-${tone}` }), `WhatsApp ${label}`));
   shell.notice.hidden = !problem;
-  shell.notice.replaceChildren(h('span', {}, problem ?? ''), ...(wa && owner && here !== 'whatsapp' ? [h('a', { href: '#/whatsapp' }, b?.online ? 'Connect WhatsApp' : 'See details')] : []));
+  shell.notice.replaceChildren(h('span', {}, problem ?? ''), ...(wa && opens && here !== 'whatsapp' ? [h('a', { href: '#/whatsapp' }, b?.online ? 'Connect WhatsApp' : 'See details')] : []));
 }
 
 function route() {
@@ -73,7 +78,7 @@ function render() {
   const allowed = NAV.find((n) => n[0] === name);
   if (split?.listOnly) keepPlace(split.mode);
   let view;
-  if (LISTS[name] || (name === 'listing' && id)) {
+  if ((LISTS[name] && can(allowed[3])) || (name === 'listing' && id)) {
     const open = name === 'listing';
     if (!open) lastList = name;
     const wanted = lastList === 'review' || (open && split?.mode === lastList) ? undefined : ['board', 'list', 'favourites'].includes(id) ? id : lastView();
@@ -91,8 +96,8 @@ function render() {
   }
   if (split) split.listOnly = false;
   shell.el.classList.remove('board-on');
-  if (name === 'add') view = addListing(ctx);
-  else if (allowed && (!allowed[3] || allowed[3].includes(me.user.role))) view = { overview, calculators, alerts, profiles, whatsapp, groups, people, deleted, 'set-aside': setAside }[name](ctx);
+  if (name === 'add' && can('edit')) view = addListing(ctx);
+  else if (allowed && !LISTS[name] && can(allowed[3])) view = { activity, overview, calculators, alerts, profiles, whatsapp, groups, people, deleted, 'set-aside': setAside }[name](ctx);
   else view = empty('Page not found', 'Choose a screen from the menu.');
   shell.main.replaceChildren(view);
   shell.main.scrollTop = 0; window.scrollTo(0, 0);
@@ -102,8 +107,9 @@ function render() {
 async function refresh() {
   if (!me) return;
   try {
-    const before = me.unread;
+    const before = me.unread; const could = String(me.user.can);
     me = await api('/me');
+    if (String(me.user.can) !== could) { forgetLists(); split = null; shell = buildShell(); app.replaceChildren(shell.el); render(); toast('An admin changed what you can do here. The menu is up to date.'); return; }
     drawChrome();
     if (me.unread > before) toast(me.unread - before === 1 ? 'A new post matches one of your profiles' : `${me.unread - before} new matches`, { href: '#/alerts' });
   } catch { /* shown when the person next does something */ }

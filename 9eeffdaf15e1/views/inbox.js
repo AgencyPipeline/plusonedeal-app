@@ -39,7 +39,7 @@ export function inbox({ mode, user, view, preset }) {
   const more = h('button', { type: 'button', class: 'more', hidden: true, onclick: () => load({ append: true }) }, 'Show older posts');
   const table = h('div', { class: 'table' }, h('div', { class: 'row row-head', 'aria-hidden': 'true' }, h('span', {}, 'Price'), h('span', {}, 'Property'), h('span', {}, 'Group'), h('span', { class: 'cell-score' }, 'Match'), h('span', { class: 'head-status' }, review ? '' : 'Status')), list);
   const items = new Map();
-  const kanban = review ? null : makeBoard({ query });
+  const kanban = review ? null : makeBoard({ query, user });
   const fresh = h('button', { type: 'button', class: 'fresh', hidden: true, onclick: () => load() }, 'New posts have arrived. Show them');
   const first = h('div', { class: 'first-run', hidden: true });
 
@@ -55,7 +55,7 @@ export function inbox({ mode, user, view, preset }) {
       else {
         if (!append) { items.clear(); list.replaceChildren(); topId = d.listings[0]?.id ?? null; }
         next = d.next; more.hidden = !next;
-        for (const l of d.listings) if (!items.has(l.id)) { const node = row(l, { review }); items.set(l.id, { l, node }); list.append(node); }
+        for (const l of d.listings) if (!items.has(l.id)) { const node = row(l, { review, user }); items.set(l.id, { l, node }); list.append(node); }
         bare();
       }
       if (!append) checkedAt = Date.now();
@@ -73,7 +73,8 @@ export function inbox({ mode, user, view, preset }) {
     if (active().length) return empty('Nothing fits these filters', 'Remove one or two to see more posts.', h('button', { type: 'button', onclick: clear }, 'Clear filters'));
     if (review) return empty('Nothing to check', 'Posts the system could not read with confidence will wait here for you.');
     if (now === 'favourites') return empty('No favourites yet', 'Press the star on a listing to keep it here. Only you see your favourites.');
-    return empty(none[0], user.role === 'team' && mode === 'inbox' ? 'Posts appear here once groups are switched on.' : none[1], user.role !== 'team' && h('a', { class: 'button', href: '#/groups' }, 'Choose groups'));
+    const opens = user.can.includes('whatsapp') || user.can.includes('whatsapp_own');
+    return empty(none[0], !opens && mode === 'inbox' ? 'Posts appear here once groups are switched on.' : none[1], opens && h('a', { class: 'button', href: '#/groups' }, 'Choose groups'));
   }
 
   // ---- filters
@@ -99,14 +100,15 @@ export function inbox({ mode, user, view, preset }) {
   names.min = (v) => `From ${rupees(Number(v))}`; names.max = (v) => `Up to ${rupees(Number(v))}`;
   const readMoney = () => { if (Number.isNaN(min.rupees) || Number.isNaN(max.rupees)) { toast('Prices must be numbers, for example 85 lakh.', { error: true }); return; } filters.min = min.rupees; set('max', max.rupees); };
   min.addEventListener('change', readMoney); max.addEventListener('change', readMoney);
-  const profilePick = !review && pick('requirement', [['any', 'Matches any profile']], 'All posts', 'Matches');
+  const profilePick = !review && user.can.includes('profiles') && pick('requirement', [['any', 'Matches any profile']], 'All posts', 'Matches');
   const groupPick = pick('group', [], 'Any group', 'Group');
+  const assignPick = !review && pick('assigned', [['me', 'Me'], ['none', 'Nobody']], 'Anyone', 'Assigned to'); if (assignPick) { const plain = names.assigned; names.assigned = (v) => `Assigned to: ${plain(v)}`; }
   const segments = tabs ? tabBar() : null;
   const quick = [profilePick, !kind && pick('intent', INTENTS, 'All post types', 'Post type'), pick('type', TYPES, 'All properties', 'Property type')].filter(Boolean);
   const picks = h('div', { class: 'picks' }, quick);
   const grid = h('div', { class: 'filter-grid' },
     field('BHK', pick('bhk', BHKS, 'Any', 'BHK')), field('Date', pick('days', DATES, 'Any date', 'Date')), field('Building or society', text('building', 'Building', { list: known.id })), field('Location', text('location', 'Location')),
-    grouped('Price from', min), grouped('Price to', max), user.role !== 'team' && field('Group', groupPick), !review && field('Status', pick('status', STATUSES, 'Any', 'Status')));
+    grouped('Price from', min), grouped('Price to', max), !review && field('Assigned to', assignPick), user.can.includes('whatsapp') && field('Group', groupPick), !review && field('Status', pick('status', STATUSES, 'Any', 'Status')));
   if (kind) grid.append(h('details', { class: 'fold more-filters' }, h('summary', {}, 'Filter by deal details'), h('div', { class: 'filter-grid' }, DETAIL_PICKS.filter(([k]) => kind !== 'want' || FOR_WANTED.includes(k)).map(([k, label, options = FIELD[k].options, any = 'Any']) => { const el = pick(k, options, any, label); const plain = names[k]; names[k] = (v) => (['yes', 'no'].includes(String(v)) ? `${label}: ${plain(v)}` : plain(v)); return field(label, el); }))));
   function tabBar() {
     const buttons = tabs.map(([v, label]) => h('button', { type: 'button', 'data-intent': v, onclick: () => set('intent', v) }, label, h('span', { class: 'n' })));
@@ -172,12 +174,12 @@ export function inbox({ mode, user, view, preset }) {
   }
 
   // ---- header
-  const csv = user.role !== 'team' && h('button', { type: 'button', class: 'csv', onclick: () => act(csv, () => downloadCsv(query(), `plusonedeal-${name.toLowerCase()}-${new Date().toLocaleDateString('en-CA')}.csv`), 'CSV downloaded') }, icon('download'), 'Download CSV');
+  const csv = user.can.includes('export') && h('button', { type: 'button', class: 'csv', onclick: () => act(csv, () => downloadCsv(query(), `plusonedeal-${name.toLowerCase()}-${new Date().toLocaleDateString('en-CA')}.csv`), 'CSV downloaded') }, icon('download'), 'Download CSV');
   const toggle = !review && h('nav', { class: 'views', 'aria-label': 'View' }, VIEWS.map(([key, label, i]) => h('a', { href: `#/${mode}/${key}`, 'data-view': key, 'aria-label': label }, icon(i), h('span', {}, label))));
   const title = h('div', { class: 'title-row' }, brandMark(), h('h1', {}, name));
   const bar = h('div', { class: 'bar' }, h('div', { class: 'bar-main' }, h('div', { class: 'search' }, icon('search'), search), picks, filterBtn, saved.picker), panel, chips, saved.remove, saved.form, known);
   const body = h('div', { class: 'list-body' });
-  const el = h('section', { class: 'list-pane' }, h('header', { class: 'list-head' }, title, toggle, csv, mode === 'inbox' && h('a', { class: 'button add', href: '#/add', 'aria-label': 'Add a listing' }, icon('plus'), h('span', {}, 'Add')), intro && h('p', {}, intro)), segments, bar, fresh, first, body);
+  const el = h('section', { class: 'list-pane' }, h('header', { class: 'list-head' }, title, toggle, csv, mode === 'inbox' && user.can.includes('edit') && h('a', { class: 'button add', href: '#/add', 'aria-label': 'Add a listing' }, icon('plus'), h('span', {}, 'Add')), intro && h('p', {}, intro)), segments, bar, fresh, first, body);
   function place() { // on a phone every filter lives in the sheet; on a desktop the common ones stay in view
     if (phone.matches) { grid.prepend(picks); if (saved.picker) grid.prepend(saved.picker); if (csv) grid.append(csv); }
     else { filterBtn.before(picks); if (saved.picker) filterBtn.after(saved.picker); if (csv) (toggle || title).after(csv); }
@@ -199,8 +201,9 @@ export function inbox({ mode, user, view, preset }) {
     const add = (sel, options, key) => { sel.querySelectorAll('[data-dyn]').forEach((o) => o.remove()); sel.append(...options.map(([k, l]) => h('option', { value: k, 'data-dyn': '' }, l))); sel.value = filters[key] ?? ''; };
     const jobs = [saved.fill()];
     if (!known.children.length) api('/buildings').then((d) => known.replaceChildren(...d.buildings.map((b) => h('option', { value: b.name })))).catch(() => {});
-    if (!review) jobs.push(api('/requirements').then((d) => add(profilePick, d.requirements.filter((r) => r.active).map((r) => [r.id, `Matches ${r.name}`]), 'requirement')).catch(() => {}));
-    if (user.role !== 'team') jobs.push(api('/groups').then((d) => add(groupPick, d.groups.filter((g) => g.allowlisted || g.listings).map((g) => [g.jid, g.name]), 'group')).catch(() => {}));
+    if (profilePick) jobs.push(api('/requirements').then((d) => add(profilePick, d.requirements.filter((r) => r.active).map((r) => [r.id, `Matches ${r.name}`]), 'requirement')).catch(() => {}));
+    if (assignPick) jobs.push(api('/team').then((d) => add(assignPick, d.people.filter((x) => x.id !== user.id).map((x) => [x.id, x.name]), 'assigned')).catch(() => {}));
+    if (user.can.includes('whatsapp')) jobs.push(api('/groups').then((d) => add(groupPick, d.groups.map((g) => [g.jid, g.name]), 'group')).catch(() => {}));
     if (segments) api('/overview').then((d) => segments.count(d)).catch(() => {});
     await Promise.all(jobs); sync();
   }
@@ -238,7 +241,7 @@ export function inbox({ mode, user, view, preset }) {
       const id = d.id ?? d.listing?.id; const at = items.get(id);
       if (at && (d.gone || (d.favourite === false && now === 'favourites'))) { at.node.remove(); items.delete(id); bare(); }
       else if (at && d.favourite !== undefined) at.l.favourite = d.favourite;
-      if (at && !d.gone && items.has(id)) { const l = { ...at.l, ...d.listing }; const beside = d.favourite !== undefined && at.node.contains(document.activeElement); if (!beside) items.set(id, { l, node: swap(at.node, row(l, { review })) }); mark(); }
+      if (at && !d.gone && items.has(id)) { const l = { ...at.l, ...d.listing }; const beside = d.favourite !== undefined && at.node.contains(document.activeElement); if (!beside) items.set(id, { l, node: swap(at.node, row(l, { review, user })) }); mark(); }
       else if (!at && d.favourite && now === 'favourites') known_ = false;
     }
     if (d.reload || !known_) { if (el.clientHeight && !kanban?.busy()) load({ quiet: true }); else stale = true; }
