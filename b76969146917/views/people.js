@@ -90,10 +90,10 @@ export function people({ user }) {
 // -------------------------------------------------------------------- activity
 const VERB = {
   'listing.add': 'added', 'listing.accept': 'checked and corrected', 'listing.dismiss': 'dismissed', 'listing.reopen': 'put back to check', 'listing.note': 'wrote a note on', 'listing.details': 'changed details of', 'listing.delete': 'deleted', 'listing.restore': 'restored', 'listing.erase': 'erased a listing for good', 'message.promote': 'moved a message to check:',
-  'listings.export': 'downloaded a CSV', 'requirement.create': 'created the profile', 'requirement.update': 'changed the profile', 'user.login': 'logged in', 'user.invite': 'invited', 'user.create': 'added', 'user.update': 'changed the access of', 'user.login_link': 'made a login link for', 'user.logout_all': 'ended every login of',
-  'group.allow': 'switched on', 'group.block': 'switched off', 'whatsapp.pair': 'started linking WhatsApp', 'whatsapp.pair_cancel': 'stopped linking WhatsApp', 'whatsapp.disconnect': 'disconnected WhatsApp',
+  'listings.export': 'downloaded a CSV', 'listings.import': 'brought in a file of listings', 'listings.import_undo': 'took back an import', 'requirement.create': 'created the profile', 'requirement.update': 'changed the profile', 'user.login': 'logged in', 'user.invite': 'invited', 'user.create': 'added', 'user.update': 'changed the access of', 'user.login_link': 'made a login link for', 'user.logout_all': 'ended every login of',
+  'jodi.working': 'started working on a Jodi with', 'jodi.visit': 'booked a visit for a Jodi with', 'jodi.closed': 'closed a Jodi with', 'jodi.dropped': 'marked as not a fit:', 'jodi.undo': 'put a Jodi back:', 'jodi.rules': 'changed the brokerage rules', 'group.allow': 'switched on', 'group.block': 'switched off', 'whatsapp.pair': 'started linking WhatsApp', 'whatsapp.pair_cancel': 'stopped linking WhatsApp', 'whatsapp.disconnect': 'disconnected WhatsApp',
 };
-const ALONE = ['user.login', 'listings.export', 'listing.erase', 'whatsapp.pair', 'whatsapp.pair_cancel', 'whatsapp.disconnect'];
+const ALONE = ['jodi.rules', 'listings.import', 'listings.import_undo', 'user.login', 'listings.export', 'listing.erase', 'whatsapp.pair', 'whatsapp.pair_cancel', 'whatsapp.disconnect'];
 const CORE = { intent: 'post type', propertyType: 'property', bhk: 'BHK', priceMin: 'price', priceMax: 'highest price', areaSqftMin: 'area', building: 'building', locality: 'locality', city: 'city' };
 function changes(r) {
   const d = r.detail; if (!d) return null;

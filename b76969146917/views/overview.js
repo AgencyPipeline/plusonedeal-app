@@ -57,6 +57,7 @@ export function overview({ user, unread, whatsapp }) {
         h('p', { class: 'hint plus' }, 'A closed deal often leads to the next one. Ask the client who else they know who wants to buy, sell, rent or invest.')));
   };
   load();
+  window.addEventListener('newest', function fresh() { if (!el.isConnected) window.removeEventListener('newest', fresh); else if (!el.contains(document.activeElement)) load(); });
   return el;
 }
 function bar(share) { const el = h('span'); el.style.width = `${Math.round(share * 100)}%`; return el; }

@@ -11,9 +11,15 @@ const LIST = [
   ['superArea', 'Super built-up area', 'area', 'num', 'sq ft'],
   ['floor', 'Floor', 'area', 'num', '', '0 for the ground floor'],
   ['totalFloors', 'Floors in the building', 'area', 'num', ''],
+  ['floorLevel', 'Floor level', 'area', 'choice', [['lower', 'Lower'], ['middle', 'Middle'], ['higher', 'Higher']]],
   ['facing', 'Facing', 'area', 'choice', [['east', 'East'], ['west', 'West'], ['north', 'North'], ['south', 'South'], ['north_east', 'North-east'], ['north_west', 'North-west'], ['south_east', 'South-east'], ['south_west', 'South-west']]],
   ['view', 'View', 'area', 'text', 60, 'For example garden, road or sea'],
+  ['landmark', 'Near', 'area', 'text', 60, 'For example the station or a school'],
+  ['societies', 'Societies asked for', 'area', 'text', 200],
   ['furnishing', 'Furnishing', 'area', 'choice', [['unfurnished', 'Unfurnished'], ['semi', 'Semi-furnished'], ['full', 'Fully furnished']]],
+  ['modularKitchen', 'Modular kitchen', 'area', 'choice', YES_NO],
+  ['terrace', 'Terrace', 'area', 'choice', YES_NO],
+  ['units', 'Units available', 'area', 'text', 20],
   ['parking', 'Parking spots', 'area', 'num', ''],
   ['parkingKind', 'Kind of parking', 'area', 'choice', [['covered', 'Covered'], ['open', 'Open'], ['stilt', 'Stilt'], ['mechanical', 'Mechanical'], ['basement', 'Basement']]],
 
@@ -29,6 +35,8 @@ const LIST = [
   ['availability', 'Availability', 'deal', 'choice', [['open', 'Open'], ['negotiation', 'Under negotiation'], ['token', 'Token done'], ['gone', 'Sold or rented']]],
   ['market', 'Market', 'deal', 'choice', [['primary', 'New, from the developer'], ['resale', 'Resale']]],
   ['postedBy', 'Offered by', 'deal', 'choice', [['owner', 'Direct owner'], ['broker', 'Broker'], ['developer', 'Developer']]],
+  ['agency', 'Broker or agency', 'deal', 'text', 60],
+  ['urgent', 'Urgent', 'deal', 'choice', YES_NO],
   ['mandate', 'Mandate', 'deal', 'choice', [['exclusive', 'Exclusive'], ['open', 'Open'], ['none', 'None yet']]],
   ['mandateUntil', 'Mandate until', 'deal', 'text', 40],
   ['cobroke', 'Co-broking welcome', 'deal', 'choice', YES_NO],
@@ -50,6 +58,7 @@ const LIST = [
 
   ['deposit', 'Deposit', 'rent', 'money'],
   ['heavyDeposit', 'Heavy deposit', 'rent', 'choice', YES_NO, 'A large deposit instead of all or part of the rent'],
+  ['tenants', 'Tenants, in the poster\'s words', 'rent', 'text', 80, 'Kept exactly as written. PlusOneDeal never filters or matches by it'],
   ['lockIn', 'Lock-in', 'rent', 'num', 'months'],
   ['notice', 'Notice', 'rent', 'num', 'months'],
   ['tenanted', 'Already rented out', 'rent', 'choice', YES_NO],
@@ -60,10 +69,10 @@ export const FIELDS = LIST.map(([key, label, group, kind, extra, hint]) => ({
   key, label, group, kind, hint, ...(kind === 'choice' ? { options: extra } : kind === 'text' ? { max: extra } : kind === 'num' ? { unit: extra } : {}),
 }));
 export const FIELD = Object.fromEntries(FIELDS.map((f) => [f.key, f]));
-export const INTERNAL = ['bottomPrice', 'brokerage', 'mandate', 'mandateUntil', 'loanOn', 'cobroke']; // never in a shared message
+export const INTERNAL = ['bottomPrice', 'brokerage', 'mandate', 'mandateUntil', 'loanOn', 'cobroke', 'agency', 'tenants']; // never in a shared message
 
 /** All a wanted post can say about the property it asks for. */
-export const WANTED_KEYS = ['furnishing', 'readiness', 'market', 'parking', 'cobroke', 'brokerage'];
+export const WANTED_KEYS = ['furnishing', 'readiness', 'market', 'parking', 'cobroke', 'brokerage', 'carpet', 'deposit', 'heavyDeposit', 'floorLevel', 'landmark', 'societies', 'tenants', 'agency', 'urgent'];
 export const fieldsFor = (intent) => FIELDS.filter((f) => !String(intent).endsWith('_requirement') || WANTED_KEYS.includes(f.key));
 
 /** Facts a post can claim and a person must check. Until then they are shown as "not verified". */

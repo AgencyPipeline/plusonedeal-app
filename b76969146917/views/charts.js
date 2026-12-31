@@ -34,3 +34,24 @@ export function columns(days, series) {
     h('div', { class: 'col-days', 'aria-hidden': 'true' }, days.map((d, i) => h('span', {}, (days.length - 1 - i) % 7 === 0 ? d.label : ''))), live,
     table(['Day', ...series.map(([, l]) => l), 'All'], [...days].reverse().filter(total).map((d) => [d.long, ...series.map(([k]) => d.parts[k] ?? 0), total(d)])));
 }
+
+/** Lowest to highest with the middle marked, one row each: { name, sub, lo, mid, hi }. */
+export function ranges(rows, format) {
+  const from = Math.min(...rows.map((r) => r.lo)); const to = Math.max(...rows.map((r) => r.hi)); const pad = (to - from) * 0.05 || to * 0.1; const lo = Math.max(0, from - pad); const hi = to + pad;
+  const at = (n) => ((n - lo) / (hi - lo)) * 100;
+  return h('div', {}, h('ul', { class: 'legend' }, h('li', {}, h('span', { class: 'key', 'aria-hidden': 'true' }), 'Middle price'), h('li', {}, 'The band runs from the lowest to the highest')),
+    h('ul', { class: 'ranges' }, rows.map((r) => h('li', { class: 'range-row' }, h('span', {}, r.name, h('small', { class: 'hint' }, r.sub)),
+      h('span', { class: 'range-line', 'aria-hidden': 'true', title: `${format(r.lo)} to ${format(r.hi)}, middle ${format(r.mid)}` }, r.hi > r.lo && share(share(h('span', { class: 'span' }), 'left', at(r.lo)), 'width', at(r.hi) - at(r.lo)), share(h('span', { class: 'mid' }), 'left', at(r.mid))),
+      h('span', { class: 'n' }, format(r.mid), r.hi > r.lo && h('small', {}, `${format(r.lo)} to ${format(r.hi)}`)))),
+    h('li', { class: 'range-row range-axis', 'aria-hidden': 'true' }, h('span'), h('span', { class: 'range-line' }, h('span', {}, format(from)), h('span', {}, format(to))), h('span'))),
+    table(['Society', 'Posts', 'Lowest', 'Middle', 'Highest'], rows.map((r) => [r.name, r.n, format(r.lo), format(r.mid), format(r.hi)])));
+}
+
+/** Two counts side by side for each name. */
+export function duo(rows, [a, b]) {
+  const most = Math.max(1, ...rows.flatMap((r) => [r.a, r.b]));
+  const line = (hue, n) => h('span', { 'data-hue': hue }, share(h('i', { 'aria-hidden': 'true' }), 'width', (n / most) * 85), n);
+  return h('div', {}, h('ul', { class: 'legend' }, [a, b].map(([hue, label]) => h('li', {}, h('span', { class: 'key', 'data-hue': hue, 'aria-hidden': 'true' }), label))),
+    h('ul', { class: 'duo' }, rows.map((r) => h('li', {}, h('span', {}, r.name), h('span', { class: 'duo-bars', role: 'img', 'aria-label': `${a[1]} ${r.a}, ${b[1]} ${r.b}` }, line(a[0], r.a), line(b[0], r.b))))),
+    table(['Society', a[1], b[1]], rows.map((r) => [r.name, r.a, r.b])));
+}

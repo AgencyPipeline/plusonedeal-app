@@ -16,14 +16,14 @@ export const SCREENS = [
   ['profiles', 'Profiles'], ['deleted', 'Deleted'], ['activity', 'Activity'],
 ];
 export const ACTIONS = [
-  ['edit', 'Add, correct and move listings'], ['remove', 'Delete listings'], ['assign', 'Assign listings to people'], ['export', 'Download CSV'],
+  ['edit', 'Add, correct and move listings'], ['remove', 'Delete listings'], ['assign', 'Assign listings to people'], ['export', 'Download CSV'], ['import', 'Bring in Excel and CSV files'], ['money', 'Change the brokerage rules'],
   ['profiles_edit', 'Create and change profiles'], ['whatsapp_own', 'Link their own WhatsApp and choose its groups'], ['whatsapp', 'Manage everyone\'s WhatsApp'], ['users', 'Manage people and roles'], ['erase', 'Erase deleted listings for good'],
 ];
 export const PERMISSIONS = [...SCREENS, ...ACTIONS].map(([k]) => k);
 
 const VIEWER = ['listings', 'requirements', 'investors', 'profiles', 'whatsapp_own']; // everyone may link their own number
 const TEAM = [...VIEWER, 'review', 'edit', 'remove'];
-const MANAGER = [...TEAM, 'deleted', 'activity', 'assign', 'export', 'profiles_edit', 'whatsapp'];
+const MANAGER = [...TEAM, 'deleted', 'activity', 'assign', 'export', 'import', 'money', 'profiles_edit', 'whatsapp'];
 const DEFAULTS = { viewer: VIEWER, team: TEAM, manager: MANAGER, admin: PERMISSIONS, superadmin: PERMISSIONS };
 
 /** What a person may do: their role, with their own exceptions on top. Nothing can be taken from a superadmin. */

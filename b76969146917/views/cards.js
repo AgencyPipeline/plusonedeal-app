@@ -14,7 +14,7 @@ export function starButton(l) {
 }
 
 const place = (l) => [l.locality, l.city].filter(Boolean).join(', ');
-const source = (l) => (l.origin === 'manual' && !l.groupCount ? 'Added by hand' : fromGroup(l));
+const source = (l) => (l.origin === 'manual' && !l.groupCount ? 'Added by hand' : l.origin === 'import' && !l.groupCount ? 'From a file' : fromGroup(l));
 const fromGroup = (l) => (l.groupCount > 1 ? `${l.groupName} +${l.groupCount - 1}` : l.groupName);
 const when = (l) => h('time', { dateTime: new Date(l.firstSeenAt).toISOString(), title: fullTime(l.firstSeenAt) }, ago(l.firstSeenAt));
 const seen = (l) => (l.sharerCount > 1 ? `Shared by ${l.sharerCount} people` : l.timesSeen > 1 ? `Posted ${l.timesSeen} times` : null);
